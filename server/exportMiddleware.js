@@ -148,7 +148,28 @@ async function render(data) {
     })
     const layout = jpeg ? { ...data, widthMm: data.width * 25.4 / 96 } : data
     await page.setContent(printDocument(layout, true), { waitUntil: 'load', timeout: 15000 })
+    await page.emulateMediaType(jpeg ? 'screen' : 'print')
+    const artworkHeight = await page.evaluate(async () => {
+      await document.fonts.ready
+      const artwork = document.getElementById('artwork')
+      const box = artwork.getBoundingClientRect()
+      const zoom = Number(getComputedStyle(artwork).zoom) || 1
+      const contentBottom = [...artwork.querySelectorAll('*')]
+        .reduce((bottom, element) => Math.max(bottom, element.getBoundingClientRect().bottom), box.bottom)
+      return Math.max(contentBottom - box.top, artwork.scrollHeight * zoom)
+    })
+    // The deployed browser can select different font metrics from the editing browser.
+    const heightPx = Math.ceil(artworkHeight + 3)
+    const heightMm = heightPx * 25.4 / 96
+    if (!Number.isFinite(heightPx) || heightPx < 1 || heightMm > 2000) {
+      throw new Error('Invalid print dimensions after layout')
+    }
+    await page.addStyleTag({ content: `
+      @page { size: ${layout.widthMm}mm ${heightMm}mm; margin: 0 }
+      html, body { height: ${heightPx}px }
+    ` })
     if (jpeg) {
+      await page.setViewport({ width: Math.ceil(data.width), height: heightPx, deviceScaleFactor: 2 })
       return await page.screenshot({ type: 'jpeg', quality: 95 })
     }
     return await page.pdf({ preferCSSPageSize: true, printBackground: true, timeout: 15000 })
