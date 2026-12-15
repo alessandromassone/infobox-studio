@@ -78,11 +78,15 @@ export function readDraftBackup(source) {
     throw new Error('Unrecognized Infobox Studio backup.')
   }
   const { kind, document } = backup
-  if (!object(document) || !text(document.title) ||
-    !(kind === 'battle' ? validBattle(document) : cardBlocks(document.blocks, kind))) {
+  if (!isDraftDocument(kind, document)) {
     throw new Error('The backup contains an invalid infobox.')
   }
   return { kind, document }
+}
+
+export function isDraftDocument(kind, document) {
+  return Object.hasOwn(projectKinds, kind) && object(document) && text(document.title) &&
+    (kind === 'battle' ? validBattle(document) : cardBlocks(document.blocks, kind))
 }
 
 export function downloadDraftBackup({ kind, value }) {

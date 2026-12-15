@@ -9,8 +9,14 @@ let connection
 const pendingDrafts = new Map()
 
 function warnBeforeLeaving(event) {
+  if ([...pendingDrafts.values()].every(({ shared }) => shared)) return
   event.preventDefault()
   event.returnValue = true
+}
+
+export function markSharedDraftSaved(record) {
+  const pending = pendingDrafts.get(record.key)
+  if (pending?.record.revision === record.revision) pending.shared = true
 }
 
 function keepPending(record, project) {

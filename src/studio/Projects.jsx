@@ -77,6 +77,7 @@ export default function Projects() {
       <h1>Project library</h1>
       <p>Drafts are saved automatically in this browser. Use “Save project” in the editor to add an infobox to your library.</p>
       <nav className="project-buttons" aria-label="Drafts by type">
+        <Link className="st-btn st-btn--secondary" to="/shared">Shared library</Link>
         {Object.entries(projectKinds).map(([kind, label]) => (
           <Link className="st-btn st-btn--secondary" key={kind} to={`/${kind}`}>{label} draft</Link>
         ))}

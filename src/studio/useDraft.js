@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { isConnectorDraftId } from './projectRoutes.js'
 import { loadDraft, makeDraft, persistDraft, storageErrorDetail } from './projectStore.js'
+import { moveSharedDraft, queueSharedDraft, sharedDraftStatus, subscribeToSharedDrafts } from './sharedDrafts.js'
 
 export default function useDraft(type, initialValue, { projectId, kind }) {
   const [params] = useSearchParams()
   const importId = !projectId && params.get('draft')
   const imported = typeof importId === 'string'
   const key = projectId ? `project:${projectId}` : imported ? `connector:${importId}` : type
+  const shared = useSyncExternalStore(subscribeToSharedDrafts, () => sharedDraftStatus(key))
   const initializer = useRef(imported ? undefined : initialValue)
   const latest = useRef(null)
   const [record, setRecord] = useState(null)
@@ -54,8 +56,10 @@ export default function useDraft(type, initialValue, { projectId, kind }) {
     const previous = latest.current
     if (!previous) return
     const value = typeof action === 'function' ? action(previous.value) : action
-    persist(makeDraft(key, value, previous.baseRevision, previous))
-  }, [key, persist])
+    const next = makeDraft(key, value, previous.baseRevision, previous, true, kind)
+    persist(next)
+    queueSharedDraft(next, project?.title)
+  }, [key, kind, persist, project])
 
   const markProjectSaved = useCallback((nextProject) => {
     const previous = latest.current
@@ -70,10 +74,12 @@ export default function useDraft(type, initialValue, { projectId, kind }) {
       if (latest.current === source) break
       source = latest.current
     }
-  }, [])
+    moveSharedDraft(key, `project:${nextProject.id}`)
+  }, [key])
 
   return [record?.value, update, {
     error: imported && !isConnectorDraftId(importId) ? 'Invalid draft address.' : error,
-    status, storageIssue, project, getSnapshot: () => latest.current, markProjectSaved, prepareProject,
+    status, storageIssue, shared, project, getSnapshot: () => latest.current, markProjectSaved, prepareProject,
+    saveShared: (title) => queueSharedDraft(latest.current, title),
   }]
 }

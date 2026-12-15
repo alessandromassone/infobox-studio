@@ -3,6 +3,7 @@ import BiographyBuilder from './infoboxes/biography/BiographyBuilder';
 import ElectionBuilder from './infoboxes/election/ElectionBuilder';
 import BattleBuilder from './infoboxes/battle/BattleBuilder.jsx';
 import Projects from './studio/Projects.jsx';
+import SharedLibrary, { OpenSharedDraft } from './studio/SharedLibrary.jsx';
 import ImportDraft from './studio/ImportDraft.jsx';
 import './studio/studio.css';
 
@@ -38,7 +39,8 @@ function StudioShell() {
           <nav className="studio-nav" aria-label="Infobox types">
             {NAV_ITEMS.map((item) => {
               const isCurrent =
-                pathname === item.to || pathname.startsWith(`${item.to}/`) || (item.matchRoot && pathname === '/');
+                pathname === item.to || pathname.startsWith(`${item.to}/`) || (item.matchRoot && pathname === '/') ||
+                (item.to === '/projects' && (pathname === '/shared' || pathname.startsWith('/shared/')));
               return (
                 <NavLink
                   key={item.to}
@@ -61,6 +63,8 @@ function StudioShell() {
           <Route path="/election/:projectId?" element={<ElectionBuilder key={editorKey} />} />
           <Route path="/battle/:projectId?" element={<BattleBuilder key={editorKey} />} />
           <Route path="/projects" element={<Projects />} />
+          <Route path="/shared" element={<SharedLibrary />} />
+          <Route path="/shared/:id" element={<OpenSharedDraft key={pathname} />} />
           <Route path="/import" element={<ImportDraft key={hash} token={hash.slice(1)} />} />
           <Route path="*" element={<Navigate to="/biography" replace />} />
         </Routes>

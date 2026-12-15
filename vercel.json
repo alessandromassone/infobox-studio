@@ -17,13 +17,21 @@
     { "source": "/election/:projectId", "destination": "/index.html" },
     { "source": "/battle", "destination": "/index.html" },
     { "source": "/battle/:projectId", "destination": "/index.html" },
-    { "source": "/projects", "destination": "/index.html" }
+    { "source": "/projects", "destination": "/index.html" },
+    { "source": "/shared", "destination": "/index.html" },
+    { "source": "/shared/:id", "destination": "/index.html" }
   ],
   "headers": [
     {
       "source": "/import",
       "headers": [
         { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/shared/:path*",
+      "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
       ]
     }

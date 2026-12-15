@@ -48,7 +48,11 @@ Se il browser rifiuta il salvataggio, **Draft recovery** nella libreria permette
 
 **Sync to cloud** copia i progetti salvati in Supabase su richiesta. L’accesso anonimo identifica il browser e le policy RLS isolano i progetti. Conservare i dati del sito per mantenere l’accesso a quella libreria cloud. La libreria locale funziona anche senza configurazione Supabase.
 
+La [libreria condivisa](https://infobox-studio.vercel.app/shared) rende pubbliche le nuove modifiche salvate automaticamente. Il salvataggio su Supabase avviene separatamente dalla scrittura nel browser. Aprire una scheda condivisa crea una copia modificabile e le nuove modifiche alla copia compaiono come una scheda separata. I progetti già presenti nelle librerie private non vengono trasferiti in blocco. Le bozze fino a 3 MiB possono essere salvate nella libreria condivisa. Per le bozze più grandi è disponibile il backup su file.
+
 Per un altro ambiente, impostare `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` come in [`.env.example`](.env.example). La [migrazione SQL](supabase/migrations/20261215120000_create_projects.sql) crea la tabella e le policy. Abilitare **Allow anonymous sign-ins** in Supabase Auth.
+
+Applicare anche la [migrazione della libreria condivisa](supabase/migrations/20261215140000_create_shared_infobox_drafts.sql) e impostare `SUPABASE_URL` e `SUPABASE_SECRET_KEY` sul server.
 
 ## Esportazione
 
