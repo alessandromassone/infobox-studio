@@ -1,0 +1,65 @@
+.card-editor, .card-block-list, .card-media, .card-election-editor, .card-list-editor {
+  display: grid;
+  gap: 12px;
+}
+.card-title-row, .card-add-line, .card-column-controls, .card-list-line, .card-block-heading {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.card-title-row > label, .card-add-line > label, .card-column-controls > label, .card-block-heading > label,
+.card-list-line > label:first-child { flex: 1 1 12rem; min-width: 0; }
+.card-palette, .card-format, .card-edit-block, .card-electoral-row {
+  border: 1px solid var(--st-border);
+  border-radius: 8px;
+  background: #fff;
+}
+.card-palette { background: #f2f4f7; padding: 3px 13px; }
+.card-format { padding: 0 13px; }
+.card-palette > details + details { border-top: 1px solid var(--st-border); }
+.card-editor summary { cursor: pointer; font-size: .89rem; font-weight: 640; padding: 10px 0; }
+.card-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-palette .card-options { margin-bottom: 10px; }
+.card-drop-zone { border: 1px dashed #b5c3d2; padding: 12px; border-radius: 8px; background: #f2f4f7; }
+.card-editor .card-edit-block > summary, .card-editor .card-electoral-row > summary { padding-inline: 12px; }
+.card-edit-block[open] > summary, .card-electoral-row[open] > summary { border-bottom: 1px solid var(--st-border); }
+.card-block-body, .card-electoral-row-body { padding: 12px; display: grid; gap: 10px; }
+.card-field-select { margin-bottom: 7px; }
+.card-electoral-row small { margin-left: .5em; color: #536378; }
+.card-move-buttons { display: flex; gap: 4px; }
+.card-move-buttons button { padding: 3px 9px; border: 1px solid #b5c3d2; border-radius: 4px; background: white; }
+.card-move-buttons button:disabled { opacity: .4; }
+.card-check { display: flex; gap: 7px; font-size: .88rem; align-items: center; }
+.card-empty-state, .card-format p { color: #536378; margin: 0; padding: 5px 0 12px; font-size: .86rem; }
+.encyclopedia-card {
+  width: 300px; max-width: 100%; margin: 0; border: 1px solid #a2a9b1;
+  background: #f8f9fa; color: #202122; border-spacing: 3px;
+  font: 13px/1.36 Arial, sans-serif; text-align: left; overflow-wrap: anywhere;
+}
+.encyclopedia-election { width: 440px; }
+.encyclopedia-card td, .encyclopedia-card th { padding: 2px 4px; vertical-align: top; white-space: pre-wrap; }
+.encyclopedia-card .encyclopedia-title, .encyclopedia-card .encyclopedia-band { text-align: center; background: #e2ebf5; }
+.encyclopedia-card .encyclopedia-title { font-size: 15px; }
+.encyclopedia-wide { text-align: center; }
+.encyclopedia-figure { margin: 0 auto; text-align: center; }
+.encyclopedia-figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.encyclopedia-figure-thumb { max-width: 54px; }
+.encyclopedia-figure-inline { max-width: 150px; }
+.encyclopedia-figure figcaption { margin-top: 4px; }
+.encyclopedia-list { margin: 0; padding-inline-start: 1.2em; }
+.encyclopedia-navigation { display: flex; justify-content: space-between; gap: 6px; text-align: center; }
+.encyclopedia-comparison { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.encyclopedia-comparison + .encyclopedia-comparison { border-top: 1px solid #a2a9b1; margin-top: 8px; }
+.encyclopedia-comparison th { width: 24%; }
+.encyclopedia-comparison td { text-align: center; }
+.encyclopedia-color { min-height: 5px; }
+.encyclopedia-card hr { border: 0; border-top: 1px solid #a2a9b1; }
+.rich-link { color: #36c; }
+.rich-increase { color: #196b38; }
+.rich-decrease { color: #a12839; }
+@media (max-width: 500px) {
+  .card-drop-zone, .card-block-body { padding: 7px; }
+  .card-title-row .st-btn { margin-bottom: 4px; }
+  .card-block-heading .st-field { flex-basis: 8rem; }
+}

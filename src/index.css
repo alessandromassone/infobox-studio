@@ -1,0 +1,107 @@
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  /* Palette: cool mineral stone, folio white, carbon ink, Prussian encyclopedic blue */
+  --st-bg: #f2f4f7;
+  --st-surface: #ffffff;
+  --st-surface-subtle: #e9edf3;
+  --st-surface-hover: #f6f8fb;
+  --st-stage: #e6ebf1;
+  --st-stage-dot: #c5cedb;
+
+  --st-ink: #141923;
+  --st-ink-muted: #4b5568;
+  --st-ink-faint: #647084;
+
+  --st-border: #d5dce6;
+  --st-border-strong: #b6c1d1;
+
+  --st-accent: #1b4d7e;
+  --st-accent-hover: #143b62;
+  --st-accent-soft: #e7f0f9;
+  --st-accent-ring: rgba(27, 77, 126, 0.24);
+
+  --st-danger: #a62626;
+  --st-danger-hover: #861d1d;
+  --st-danger-soft: #fceeee;
+
+  /* Typography */
+  --st-font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --st-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --st-font-wiki: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Strict 3-size body scale (brand wordmark & workspace h1 exempt) */
+  --st-text-heading: 1.0625rem; /* 17px */
+  --st-text-body: 0.9375rem;    /* 15px */
+  --st-text-sm: 0.8125rem;      /* 13px */
+
+  /* Geometry & motion */
+  --st-radius-sm: 6px;
+  --st-radius-md: 10px;
+  --st-radius-lg: 14px;
+  --st-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --st-duration: 180ms;
+
+  /* Layout metrics */
+  --st-header-h: 58px;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--st-bg);
+  color: var(--st-ink);
+  font-family: var(--st-font-sans);
+  font-size: var(--st-text-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+:focus-visible {
+  outline: 2px solid var(--st-accent);
+  outline-offset: 2px;
+}
+
+.studio-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

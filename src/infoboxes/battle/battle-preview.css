@@ -1,0 +1,53 @@
+.battle-infobox {
+  width: 360px;
+  max-width: 100%;
+  border: 1px solid #a2a9b1;
+  background: #f8f9fa;
+  color: #202122;
+  border-spacing: 2px;
+  font: 13px/1.45 Arial, sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.battle-three-columns { width: 460px; }
+.battle-infobox td, .battle-infobox th { padding: 3px 6px; vertical-align: top; }
+.battle-infobox .battle-title, .battle-infobox .battle-band {
+  background: #b0c4de;
+  color: #202122;
+  text-align: center;
+}
+.battle-infobox .battle-title { font-size: 16px; }
+.battle-infobox .battle-subtitle, .battle-infobox .battle-summary { background: #e9eaec; text-align: center; white-space: pre-wrap; }
+.battle-detail th { width: 27%; text-align: left; }
+.battle-side + .battle-side { border-left: 1px dotted #a2a9b1; }
+.battle-side { width: 50%; }
+.battle-three-columns .battle-side { width: 33.333%; }
+.battle-entry { white-space: pre-wrap; }
+.battle-indent-1 { padding-left: 0.6em; }
+.battle-indent-2 { padding-left: 1.2em; }
+.battle-entry-rule { margin: 0.35em 0; border: 0; border-top: 1px solid #a2a9b1; }
+.battle-flag { vertical-align: -0.15em; margin-right: 0.35em; max-width: 100%; }
+.battle-status { margin-left: 0.3em; font-weight: normal; }
+.battle-figure { margin: 0; text-align: center; }
+.battle-figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.battle-figure figcaption { margin-top: 0.3em; white-space: pre-wrap; }
+.battle-map { display: inline-block; position: relative; max-width: 100%; vertical-align: middle; }
+.battle-map .battle-marker {
+  appearance: none;
+  display: block;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid white;
+  border-radius: 50%;
+  background: #b32424;
+  cursor: grab;
+  touch-action: none;
+}
+.battle-map .battle-marker:focus-visible { outline: 2px solid #36c; outline-offset: 3px; }
+.battle-map .battle-marker:active { cursor: grabbing; }
+.battle-infobox .linktext { color: #36c; }

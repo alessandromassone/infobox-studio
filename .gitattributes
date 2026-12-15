@@ -1,0 +1,2 @@
+* text=auto
+/public/presets/*.svg -text -diff
