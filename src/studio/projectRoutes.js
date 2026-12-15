@@ -10,3 +10,9 @@ export function projectPath({ kind, id }) {
 
 export const isConnectorDraftId = (id) => typeof id === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
+
+export function draftPath({ kind, key }) {
+  if (key.startsWith('project:')) return `/${kind}/${key.slice('project:'.length)}`
+  if (key.startsWith('connector:')) return `/${kind}?draft=${key.slice('connector:'.length)}`
+  return `/${kind}`
+}

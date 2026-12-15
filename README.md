@@ -44,6 +44,8 @@ Nelle battaglie, **Standardize flags** le allinea senza alterarne le proporzioni
 
 Le bozze si salvano automaticamente in IndexedDB, comprese le immagini caricate, e si riaprono nel browser allo stesso indirizzo. La libreria conserva separatamente i progetti aggiunti con **Save project**. Se due schede salvano versioni concorrenti della stessa bozza, la versione sostituita viene recuperata nella libreria.
 
+Se il browser rifiuta il salvataggio, **Draft recovery** nella libreria permette di tornare alla bozza rimasta nella tab o a una copia di emergenza disponibile nel browser. **Download draft backup** scarica un file modificabile che si può riaprire con **Open draft backup**. Prima di chiudere una tab con errori di salvataggio, scaricare il file di backup.
+
 **Sync to cloud** copia i progetti salvati in Supabase su richiesta. L’accesso anonimo identifica il browser e le policy RLS isolano i progetti. Conservare i dati del sito per mantenere l’accesso a quella libreria cloud. La libreria locale funziona anche senza configurazione Supabase.
 
 Per un altro ambiente, impostare `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` come in [`.env.example`](.env.example). La [migrazione SQL](supabase/migrations/20261215120000_create_projects.sql) crea la tabella e le policy. Abilitare **Allow anonymous sign-ins** in Supabase Auth.

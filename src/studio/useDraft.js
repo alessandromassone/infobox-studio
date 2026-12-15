@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { isConnectorDraftId } from './projectRoutes.js'
-import { loadDraft, makeDraft, persistDraft } from './projectStore.js'
+import { loadDraft, makeDraft, persistDraft, storageErrorDetail } from './projectStore.js'
 
 export default function useDraft(type, initialValue, { projectId, kind }) {
   const [params] = useSearchParams()
@@ -13,6 +13,7 @@ export default function useDraft(type, initialValue, { projectId, kind }) {
   const [record, setRecord] = useState(null)
   const [project, setProject] = useState(null)
   const [status, setStatus] = useState('loading')
+  const [storageIssue, setStorageIssue] = useState('')
   const [error, setError] = useState(null)
 
   useEffect(() => {
@@ -24,23 +25,30 @@ export default function useDraft(type, initialValue, { projectId, kind }) {
       setRecord(loaded.record)
       setProject(loaded.project)
       setStatus(loaded.storageError ? 'error' : 'ready')
+      setStorageIssue(storageErrorDetail(loaded.storageError))
     }).catch((error) => {
       if (active) setError(error.message)
     })
     return () => { active = false }
   }, [imported, importId, key, kind, projectId])
 
-  const persist = useCallback((next) => {
+  const persist = useCallback((next, savedProject = project) => {
     const previous = latest.current
     latest.current = next
     setRecord(next)
     setStatus('saving')
-    persistDraft(next, previous).then((recovered) => {
-      if (latest.current === next) setStatus(recovered ? 'recovered' : 'saved')
-    }).catch(() => {
-      if (latest.current === next) setStatus('error')
+    persistDraft(next, previous, savedProject).then((recovered) => {
+      if (latest.current === next) {
+        setStatus(recovered ? 'recovered' : 'saved')
+        setStorageIssue('')
+      }
+    }).catch((error) => {
+      if (latest.current === next) {
+        setStatus('error')
+        setStorageIssue(storageErrorDetail(error))
+      }
     })
-  }, [])
+  }, [project])
 
   const update = useCallback((action) => {
     const previous = latest.current
@@ -52,13 +60,13 @@ export default function useDraft(type, initialValue, { projectId, kind }) {
   const markProjectSaved = useCallback((nextProject) => {
     const previous = latest.current
     setProject(nextProject)
-    persist(makeDraft(key, previous.value, nextProject.revision, previous, previous.value !== nextProject.document))
+    persist(makeDraft(key, previous.value, nextProject.revision, previous, previous.value !== nextProject.document), nextProject)
   }, [key, persist])
 
   const prepareProject = useCallback(async (nextProject) => {
     let source = latest.current
     while (source.value !== nextProject.document) {
-      await persistDraft(makeDraft(`project:${nextProject.id}`, source.value, nextProject.revision, source))
+      await persistDraft(makeDraft(`project:${nextProject.id}`, source.value, nextProject.revision, source), undefined, nextProject)
       if (latest.current === source) break
       source = latest.current
     }
@@ -66,6 +74,6 @@ export default function useDraft(type, initialValue, { projectId, kind }) {
 
   return [record?.value, update, {
     error: imported && !isConnectorDraftId(importId) ? 'Invalid draft address.' : error,
-    status, project, getSnapshot: () => latest.current, markProjectSaved, prepareProject,
+    status, storageIssue, project, getSnapshot: () => latest.current, markProjectSaved, prepareProject,
   }]
 }

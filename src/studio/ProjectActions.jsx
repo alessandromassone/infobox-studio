@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { saveProject } from './projectStore.js'
+import { saveProject, storageErrorDetail } from './projectStore.js'
+import { downloadDraftBackup } from './draftBackup.js'
 import { projectPath } from './projectRoutes.js'
 import './projects.css'
 
@@ -8,7 +9,7 @@ const draftStatus = {
   saving: 'Saving draft…',
   saved: 'Draft saved on this device',
   recovered: 'Edits from another tab were found. Both versions are available, with one saved to the library as a recovered draft.',
-  error: 'Could not save the draft to local storage',
+  error: 'Could not save the draft to local storage. Download an editable backup before closing this tab.',
 }
 
 export default function ProjectActions({ kind, document, draft }) {
@@ -50,8 +51,9 @@ export default function ProjectActions({ kind, document, draft }) {
       }
       setDialog(null)
       setMessage('Project saved to the local library.')
-    } catch {
-      setMessage('Could not save the project to local storage.')
+    } catch (error) {
+      const detail = storageErrorDetail(error)
+      setMessage(`Could not save the project to local storage.${detail ? ` (${detail})` : ''}`)
     } finally {
       setBusy(false)
     }
@@ -65,9 +67,14 @@ export default function ProjectActions({ kind, document, draft }) {
         </button>
         {draft.project && <button type="button" className="st-btn st-btn--secondary" disabled={busy} onClick={() => open(true)}>Save a copy</button>}
         <Link className="st-btn st-btn--secondary" to="/projects">Project library</Link>
+        {(draft.status === 'error' || message.startsWith('Could not save')) &&
+          <button type="button" className="st-btn st-btn--secondary" onClick={() => {
+            downloadDraftBackup({ ...draft.getSnapshot(), kind })
+          }}>Download draft backup</button>}
       </div>
       {draft.project && <p className="project-status">Project: {draft.project.title}</p>}
       <p className="project-status" role="status">{draftStatus[draft.status]}</p>
+      {draft.status === 'error' && <p className="project-status">{draft.storageIssue}</p>}
       <p className="project-status" role="status">{message}</p>
       {dialog && (
         <form className="project-save-form" onSubmit={save}>

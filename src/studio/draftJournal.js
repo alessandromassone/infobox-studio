@@ -1,5 +1,6 @@
 const limit = 1_000_000
-const journalKey = (key) => `infobox-studio:recovery:v2:${key}`
+const prefix = 'infobox-studio:recovery:v2:'
+const journalKey = (key) => prefix + key
 
 export function readLocal(key) {
   try {
@@ -11,6 +12,15 @@ export function readLocal(key) {
 
 export function readJournal(key) {
   return readLocal(journalKey(key))
+}
+
+export function listFullDraftBackups() {
+  try {
+    return Object.keys(localStorage).filter((key) => key.startsWith(prefix))
+      .map(readLocal).filter((entry) => entry?.value && !entry.patches)
+  } catch {
+    return []
+  }
 }
 
 function encode(value) {

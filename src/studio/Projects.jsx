@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { downloadDraftBackup, readDraftBackup } from './draftBackup.js'
 import { cloudConfigured, syncProjects } from './projectCloud.js'
-import { projectKinds, projectPath } from './projectRoutes.js'
-import { listProjects } from './projectStore.js'
+import { draftPath, projectKinds, projectPath } from './projectRoutes.js'
+import { listRecoverableDrafts, listProjects, makeDraft, persistDraft } from './projectStore.js'
 import './projects.css'
 
 const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
@@ -15,9 +16,14 @@ export function ProjectLoading({ error }) {
 }
 
 export default function Projects() {
+  const navigate = useNavigate()
+  const fileInput = useRef(null)
   const [projects, setProjects] = useState(null)
   const [message, setMessage] = useState('')
   const [syncing, setSyncing] = useState(false)
+  const [backupStatus, setBackupStatus] = useState('')
+  const [openingBackup, setOpeningBackup] = useState(false)
+  const recoverable = listRecoverableDrafts()
 
   useEffect(() => {
     let active = true
@@ -46,6 +52,26 @@ export default function Projects() {
     }
   }
 
+  async function openBackup(event) {
+    const file = event.target.files[0]
+    event.target.value = ''
+    if (!file) return
+    setOpeningBackup(true)
+    setBackupStatus('')
+    try {
+      const { kind, document } = readDraftBackup(await file.text())
+      const draft = makeDraft(`connector:${crypto.randomUUID()}`, document, null, undefined, true, kind)
+      await persistDraft(draft).catch(() => {
+        // The editor can still reopen the draft held in memory.
+      })
+      if (window.location.pathname === '/projects') navigate(draftPath(draft))
+    } catch {
+      setBackupStatus('Could not open this Infobox Studio backup.')
+    } finally {
+      setOpeningBackup(false)
+    }
+  }
+
   return (
     <section className="project-library">
       <h1>Project library</h1>
@@ -55,6 +81,25 @@ export default function Projects() {
           <Link className="st-btn st-btn--secondary" key={kind} to={`/${kind}`}>{label} draft</Link>
         ))}
       </nav>
+      {recoverable.length > 0 && <section className="project-recovery" aria-labelledby="project-recovery-heading">
+        <h2 id="project-recovery-heading">Draft recovery</h2>
+        <p>Resume editing or download a backup before closing this tab.</p>
+        <ul className="project-list">
+          {recoverable.map((draft) => <li key={draft.key}>
+            <div className="project-buttons">
+              <Link to={draftPath(draft)}>{draft.value.title || projectKinds[draft.kind]}</Link>
+              <button type="button" className="st-btn st-btn--secondary"
+                onClick={() => downloadDraftBackup(draft)}>Download draft backup</button>
+            </div>
+          </li>)}
+        </ul>
+      </section>}
+      <div className="project-buttons project-backup-actions">
+        <input ref={fileInput} hidden type="file" accept=".json,application/json" onChange={openBackup} />
+        <button type="button" className="st-btn st-btn--secondary" disabled={openingBackup}
+          onClick={() => fileInput.current.click()}>{openingBackup ? 'Opening…' : 'Open draft backup'}</button>
+      </div>
+      {backupStatus && <p role="status">{backupStatus}</p>}
       <div className="project-cloud">
         <h2>Cloud sync</h2>
         <p>{cloudConfigured

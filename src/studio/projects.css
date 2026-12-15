@@ -21,6 +21,8 @@
 }
 
 .project-cloud,
+.project-recovery,
+.project-backup-actions,
 .project-list {
   border-top: 1px solid var(--border, #dce1e8);
   margin: 1.5rem 0 0;

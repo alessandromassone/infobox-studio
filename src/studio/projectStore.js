@@ -1,4 +1,4 @@
-import { clearJournal, journalDraft, readJournal, readLocal, recoverDraft } from './draftJournal.js'
+import { clearJournal, journalDraft, listFullDraftBackups, readJournal, readLocal, recoverDraft } from './draftJournal.js'
 import { projectKinds } from './projectRoutes.js'
 
 const databaseName = 'infobox-studio'
@@ -6,6 +6,40 @@ const editorSession = crypto.randomUUID()
 const legacyKey = (key) => `infobox-studio:draft:v1:${key}`
 
 let connection
+const pendingDrafts = new Map()
+
+function warnBeforeLeaving(event) {
+  event.preventDefault()
+  event.returnValue = true
+}
+
+function keepPending(record, project) {
+  const previous = pendingDrafts.get(record.key)
+  if (previous && !newer(record, previous.record)) return
+  if (!pendingDrafts.size) globalThis.window?.addEventListener('beforeunload', warnBeforeLeaving)
+  pendingDrafts.set(record.key, { record, project })
+}
+
+function releasePending(record) {
+  if (pendingDrafts.get(record.key)?.record.revision !== record.revision) return
+  pendingDrafts.delete(record.key)
+  if (!pendingDrafts.size) globalThis.window?.removeEventListener('beforeunload', warnBeforeLeaving)
+}
+
+export function listRecoverableDrafts() {
+  const records = new Map()
+  for (const record of [...listFullDraftBackups(), ...[...pendingDrafts.values()].map(({ record }) => record)]) {
+    if (typeof record.key === 'string' && Object.hasOwn(projectKinds, record.kind) && newer(record, records.get(record.key))) {
+      records.set(record.key, record)
+    }
+  }
+  return [...records.values()]
+}
+
+export function storageErrorDetail(error) {
+  if (!error) return ''
+  return error.name && error.name !== 'Error' ? `${error.name}: ${error.message}` : error.message
+}
 
 function openDatabase() {
   if (!connection) {
@@ -17,6 +51,7 @@ function openDatabase() {
       }
       request.onsuccess = () => {
         const database = request.result
+        database.onclose = () => { connection = undefined }
         database.onversionchange = () => {
           database.close()
           connection = undefined
@@ -33,13 +68,22 @@ function openDatabase() {
   return connection
 }
 
+function startTransaction(database, stores, mode) {
+  if (mode === 'readwrite') {
+    try {
+      return database.transaction(stores, mode, { durability: 'strict' })
+    } catch (error) {
+      if (error.name !== 'TypeError' && error.name !== 'NotSupportedError') throw error
+    }
+  }
+  return database.transaction(stores, mode)
+}
+
 async function transaction(storeName, mode, action, extraStores = []) {
   const database = await openDatabase()
   return new Promise((resolve, reject) => {
     const stores = [storeName, ...extraStores]
-    const transaction = mode === 'readwrite'
-      ? database.transaction(stores, mode, { durability: 'strict' })
-      : database.transaction(stores, mode)
+    const transaction = startTransaction(database, stores, mode)
     let result
     transaction.oncomplete = () => resolve(result)
     transaction.onabort = () => reject(transaction.error || new Error('The local save was interrupted.'))
@@ -107,10 +151,17 @@ export async function loadDraft(key, projectId, kind, initialValue) {
   try {
     [record, project] = await Promise.all([read('drafts', key), projectId && read('projects', projectId)])
   } catch (error) {
+    const pending = pendingDrafts.get(key)
+    const backup = pending?.record || recoverDraft(journal)
+    if (backup?.key === key && backup.kind === kind) {
+      keepPending(backup, pending?.project)
+      return { record: backup, project: pending?.project, storageError: error }
+    }
     if (projectId || !initialValue) throw error
-    return { record: recoverDraft(journal) || makeDraft(key, legacy ?? initialValue(), null, undefined, true, kind), storageError: true }
+    return { record: makeDraft(key, legacy ?? initialValue(), null, undefined, true, kind), storageError: error }
   }
-  if (projectId && (!project || project.kind !== kind)) {
+  const pending = pendingDrafts.get(key)
+  if ((project && project.kind !== kind) || (projectId && !project && !pending && journal?.kind !== kind)) {
     throw new Error('This project is unavailable in the local library.')
   }
   const seed = project ? {
@@ -121,24 +172,30 @@ export async function loadDraft(key, projectId, kind, initialValue) {
   const recovered = recovery?.key === key && newer(recovery, record)
   if (recovered) record = recovery
   if (project && record) {
-    const includedInProject = record.baseRevision === project.savedFrom?.baseRevision &&
+    const includedInProject = project.savedFrom && record.baseRevision === project.savedFrom.baseRevision &&
       !newer(record, project.savedFrom)
     if (includedInProject || (!record.dirty && record.baseRevision !== project.revision)) record = null
   }
-  if (recovered && record) {
+  if (pending && newer(pending.record, record) && newer(pending.record, seed)) {
+    record = pending.record
+  }
+  if (record && (recovered || record === pending?.record)) {
     try {
       await writeDraft(record)
       clearJournal(record)
-    } catch {
-      return { record, project, storageError: true }
+      releasePending(record)
+    } catch (error) {
+      keepPending(record, project)
+      return { record, project, storageError: error }
     }
   }
   if (!record && legacy) {
     record = makeDraft(key, legacy, null, undefined, true, kind)
     try {
       await writeDraft(record)
-    } catch {
-      return { record, storageError: true }
+    } catch (error) {
+      keepPending(record)
+      return { record, storageError: error }
     }
     try {
       localStorage.removeItem(legacyKey(key))
@@ -162,10 +219,12 @@ export function stageConnectorDraft({ id, kind, document }) {
   })
 }
 
-export function persistDraft(record, previous) {
+export function persistDraft(record, previous, project) {
+  keepPending(record, project)
   journalDraft(record, previous)
   return writeDraft(record).then((recovered) => {
     clearJournal(record)
+    releasePending(record)
     return recovered
   })
 }
