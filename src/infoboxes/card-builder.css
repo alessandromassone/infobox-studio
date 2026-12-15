@@ -1,37 +1,496 @@
-.card-editor, .card-block-list, .card-media, .card-election-editor, .card-list-editor {
-  display: grid;
+.card-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.card-title-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.card-title-row > label {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.card-fields-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Empty starter state (replaces giant button wall) */
+.card-empty-starter {
+  padding: 20px;
+  border: 1px dashed var(--st-border-strong);
+  border-radius: var(--st-radius-md);
+  background: var(--st-bg);
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
-.card-title-row, .card-add-line, .card-column-controls, .card-list-line, .card-block-heading {
+
+.card-empty-heading {
+  margin: 0;
+  font-size: var(--st-text-heading);
+  font-weight: 600;
+  color: var(--st-ink);
+}
+
+.card-empty-desc {
+  margin: -4px 0 0;
+  font-size: var(--st-text-sm);
+  color: var(--st-ink-muted);
+  max-width: 60ch;
+}
+
+.card-starter-templates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-starter-field-row {
+  padding-top: 8px;
+  border-top: 1px solid var(--st-border);
+  max-width: 260px;
+}
+
+/* Compact Add Toolbar when populated */
+.card-add-toolbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--st-bg);
+  border: 1px solid var(--st-border);
+  border-radius: var(--st-radius-sm);
+}
+
+.card-inline-picker {
+  min-width: 0;
+}
+
+/* Editorial ledger block list (no nested card-in-card cages) */
+.card-block-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--st-border);
+}
+
+.card-row-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--st-border);
+}
+
+.card-row-item--inline,
+.card-row-item--band,
+.card-row-item--divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-row-item--block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0;
+}
+
+.card-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-block-kind-title {
+  font-size: var(--st-text-sm);
+  font-weight: 600;
+  color: var(--st-ink);
+}
+
+.card-block-label-input {
+  max-width: 240px;
+  font-weight: 600;
+}
+
+.card-inline-pair {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(110px, 0.42fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.card-inline-pair--color {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-inline-label-input {
+  font-weight: 600;
+  background: var(--st-bg);
+}
+
+.card-inline-label-input:focus {
+  background: var(--st-surface);
+}
+
+.card-inline-value-input {
+  min-width: 0;
+}
+
+.card-textarea--compact {
+  padding: 5px 9px;
+  font-size: var(--st-text-sm);
+  min-height: 32px;
+  line-height: 1.45;
+}
+
+.card-kind-tag {
+  font-size: var(--st-text-sm);
+  font-weight: 600;
+  color: var(--st-ink-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.card-band-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  background: var(--st-accent-soft);
+  border-color: rgba(27, 77, 126, 0.28);
+}
+
+.card-divider-label {
+  font-size: var(--st-text-sm);
+  color: var(--st-ink-muted);
+  white-space: nowrap;
+}
+
+.card-divider-line {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--st-border-strong);
+}
+
+/* Group & Election Table Sections */
+.card-section-block {
+  border-bottom: 1px solid var(--st-border);
+  padding: 6px 0 12px;
+}
+
+.card-section-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 4px;
+  border-radius: var(--st-radius-sm);
+  list-style: none;
+  cursor: pointer;
+  transition: background-color var(--st-duration) var(--st-ease);
+}
+
+.card-section-summary::-webkit-details-marker {
+  display: none;
+}
+
+.card-section-summary:hover {
+  background: var(--st-surface-hover);
+}
+
+.card-section-summary-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.card-section-summary svg {
+  color: var(--st-ink-muted);
+  flex-shrink: 0;
+  transform: rotate(-90deg);
+  transition: transform var(--st-duration) var(--st-ease);
+}
+
+.card-section-block[open] > .card-section-summary svg {
+  transform: rotate(0deg);
+}
+
+.card-section-title {
+  font-size: var(--st-text-heading);
+  font-weight: 600;
+  color: var(--st-ink);
+  overflow-wrap: anywhere;
+}
+
+.card-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+  padding-left: 14px;
+  border-left: 2px solid var(--st-border);
+}
+
+.card-group-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-group-name-wrap {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.card-group-name-input {
+  max-width: 240px;
+  font-weight: 600;
+}
+
+.card-group-footer {
+  max-width: 240px;
+  padding-top: 2px;
+}
+
+/* Election Comparison Table Editor */
+.card-election-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card-column-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-column-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.card-column-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.card-election-rows {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--st-border);
+}
+
+.card-electoral-row {
+  border-bottom: 1px solid var(--st-border);
+}
+
+.card-electoral-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 6px;
+  list-style: none;
+  cursor: pointer;
+  transition: background-color var(--st-duration) var(--st-ease);
+}
+
+.card-electoral-summary::-webkit-details-marker {
+  display: none;
+}
+
+.card-electoral-summary:hover {
+  background: var(--st-surface-hover);
+}
+
+.card-electoral-summary-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.card-electoral-summary svg {
+  color: var(--st-ink-muted);
+  flex-shrink: 0;
+  transform: rotate(-90deg);
+  transition: transform var(--st-duration) var(--st-ease);
+}
+
+.card-electoral-row[open] > .card-electoral-summary svg {
+  transform: rotate(0deg);
+}
+
+.card-electoral-label {
+  font-size: var(--st-text-sm);
+  font-weight: 600;
+  color: var(--st-ink);
+  white-space: nowrap;
+}
+
+.card-row-note {
+  font-size: var(--st-text-sm);
+  color: var(--st-ink-faint);
+}
+
+.card-electoral-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--st-text-sm);
+  color: var(--st-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-color-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(20, 25, 35, 0.2);
+  flex-shrink: 0;
+}
+
+.card-electoral-row-body {
+  padding: 10px 8px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--st-bg);
+  border-top: 1px solid var(--st-border);
+}
+
+.card-block-heading {
   display: flex;
   gap: 8px;
   align-items: flex-end;
   flex-wrap: wrap;
 }
-.card-title-row > label, .card-add-line > label, .card-column-controls > label, .card-block-heading > label,
-.card-list-line > label:first-child { flex: 1 1 12rem; min-width: 0; }
-.card-palette, .card-format, .card-edit-block, .card-electoral-row {
-  border: 1px solid var(--st-border);
-  border-radius: 8px;
-  background: #fff;
+
+.card-block-heading > label {
+  flex: 1 1 11rem;
+  min-width: 0;
 }
-.card-palette { background: #f2f4f7; padding: 3px 13px; }
-.card-format { padding: 0 13px; }
-.card-palette > details + details { border-top: 1px solid var(--st-border); }
-.card-editor summary { cursor: pointer; font-size: .89rem; font-weight: 640; padding: 10px 0; }
-.card-options { display: flex; flex-wrap: wrap; gap: 6px; }
-.card-palette .card-options { margin-bottom: 10px; }
-.card-drop-zone { border: 1px dashed #b5c3d2; padding: 12px; border-radius: 8px; background: #f2f4f7; }
-.card-editor .card-edit-block > summary, .card-editor .card-electoral-row > summary { padding-inline: 12px; }
-.card-edit-block[open] > summary, .card-electoral-row[open] > summary { border-bottom: 1px solid var(--st-border); }
-.card-block-body, .card-electoral-row-body { padding: 12px; display: grid; gap: 10px; }
-.card-field-select { margin-bottom: 7px; }
-.card-electoral-row small { margin-left: .5em; color: #536378; }
-.card-move-buttons { display: flex; gap: 4px; }
-.card-move-buttons button { padding: 3px 9px; border: 1px solid #b5c3d2; border-radius: 4px; background: white; }
-.card-move-buttons button:disabled { opacity: .4; }
-.card-check { display: flex; gap: 7px; font-size: .88rem; align-items: center; }
-.card-empty-state, .card-format p { color: #536378; margin: 0; padding: 5px 0 12px; font-size: .86rem; }
+
+.card-row-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.card-election-add-row {
+  max-width: 240px;
+}
+
+/* Shared Field Widgets */
+.card-move-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.card-media {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-media-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--st-text-sm);
+  font-weight: 500;
+  color: var(--st-ink);
+  cursor: pointer;
+}
+
+.card-check input {
+  accent-color: var(--st-accent);
+  width: 15px;
+  height: 15px;
+}
+
+.card-list-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-list-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-list-line > label:first-child {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.card-level-field {
+  width: 72px;
+  flex-shrink: 0;
+}
+
+.card-color-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.card-color-inputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-color-swatch {
+  width: 36px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface);
+  cursor: pointer;
+}
+
+.card-color-hex {
+  width: 110px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Encyclopedia Card Preview (Wikipedia-authentic — strictly preserved)
+   ========================================================================== */
 .encyclopedia-card {
   width: 300px; max-width: 100%; margin: 0; border: 1px solid #a2a9b1;
   background: #f8f9fa; color: #202122; border-spacing: 3px;
@@ -61,8 +520,34 @@
 .rich-link { color: #36c; }
 .rich-increase { color: #196b38; }
 .rich-decrease { color: #a12839; }
-@media (max-width: 500px) {
-  .card-drop-zone, .card-block-body { padding: 7px; }
-  .card-title-row .st-btn { margin-bottom: 4px; }
-  .card-block-heading .st-field { flex-basis: 8rem; }
+
+@media (max-width: 640px) {
+  .card-add-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .card-inline-pair {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .card-row-item--inline {
+    align-items: flex-start;
+  }
+
+  .card-group-body {
+    padding-left: 10px;
+  }
+
+  .card-electoral-row-body {
+    padding-left: 10px;
+  }
+
+  .card-block-label-input,
+  .card-group-name-input,
+  .card-group-footer,
+  .card-election-add-row,
+  .card-starter-field-row {
+    max-width: 100%;
+  }
 }

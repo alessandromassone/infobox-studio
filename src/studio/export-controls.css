@@ -14,8 +14,10 @@
   cursor: pointer;
 }
 .export-controls .export-primary { border-radius: 6px 0 0 6px; }
-.export-options > summary { border-radius: 0 6px 6px 0; height: 100%; list-style: none; }
+.export-options > summary { border-radius: 0 6px 6px 0; height: 100%; list-style: none; padding-inline: 0.6rem; }
 .export-options > summary::-webkit-details-marker { display: none; }
+.export-options > summary svg { transition: transform var(--st-duration, 180ms) var(--st-ease, ease); }
+.export-options[open] > summary svg { transform: rotate(180deg); }
 .export-controls :is(button:disabled, input:disabled) { opacity: 0.6; cursor: default; }
 .export-menu, .export-message {
   position: absolute;

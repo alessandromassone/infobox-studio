@@ -441,6 +441,25 @@ function EntrySection({
   onMoveEntry,
   onRemoveEntry,
 }) {
+  if (isSubsection && entries.length === 0 && !extraContent) {
+    return (
+      <div className="st-sub-empty-row">
+        <div className="st-sub-empty-copy">
+          <h4 className="st-section-title st-section-title--sub">{title}</h4>
+          {helperText && <span className="st-sub-empty-hint">{helperText}</span>}
+        </div>
+        <button
+          type="button"
+          className="st-btn st-btn--secondary st-btn--compact"
+          onClick={onAdd}
+        >
+          <IconPlus size={14} />
+          <span>Add</span>
+        </button>
+      </div>
+    );
+  }
+
   return (
     <section className={`st-section-block${isSubsection ? ' st-section-block--sub' : ''}`}>
       <div className="st-section-head">
@@ -650,6 +669,15 @@ export default function BattleEditor({
     return next;
   };
 
+  const presetOriginal = useMemo(() => {
+    if (!selectedPreset || !createBattle) return null;
+    try {
+      return createBattle(selectedPreset);
+    } catch {
+      return null;
+    }
+  }, [selectedPreset, createBattle]);
+
   const handlePresetChange = (presetId) => {
     setSelectedPreset(presetId);
     if (!presetId || !createBattle) return;
@@ -657,26 +685,31 @@ export default function BattleEditor({
   };
 
   const restoreGeneral = (key) => {
-    const original = createBattle(selectedPreset || 'lutzen-1632');
-    updateField(key, original[key]);
-  };
-
-  const restoreDetails = () => {
-    const original = createBattle(selectedPreset || 'lutzen-1632');
-    const keys = ['date', 'place', 'result', 'territorial'];
-    setBattle((prev) => ({
-      ...prev,
-      summary: original.summary,
-      headings: { ...prev.headings, ...Object.fromEntries(keys.map((key) => [key, original.headings[key]])) },
-      details: { ...prev.details, ...Object.fromEntries(keys.map((key) => [key, original.details[key]])) },
-    }));
+    if (!presetOriginal) return;
+    updateField(key, presetOriginal[key]);
   };
 
   const handleResetEmpty = () => {
     if (!createBattle) return;
+    if (battle.title?.trim() && !window.confirm('Clear all fields in this battle infobox?')) {
+      return;
+    }
     setSelectedPreset('');
     setActiveSide(0);
     setBattle(createBattle());
+  };
+
+  const handleTabKeyDown = (event, index) => {
+    let nextIndex = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = TABS.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextTab = TABS[nextIndex];
+    setActiveTab(nextTab.id);
+    document.getElementById(`battle-tab-${nextTab.id}`)?.focus();
   };
 
   const visibleDetailSections = detailSections.filter((sec) => {
@@ -746,16 +779,18 @@ export default function BattleEditor({
 
       {/* Section Tabs */}
       <div className="st-tabs" role="tablist" aria-label="Battle editor sections">
-        {TABS.map((tab) => (
+        {TABS.map((tab, index) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
             id={`battle-tab-${tab.id}`}
+            tabIndex={activeTab === tab.id ? 0 : -1}
             aria-selected={activeTab === tab.id}
             aria-controls={`battle-panel-${tab.id}`}
             className={`st-tab${activeTab === tab.id ? ' is-active' : ''}`}
             onClick={() => setActiveTab(tab.id)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
           >
             {tab.label}
           </button>
@@ -774,9 +809,16 @@ export default function BattleEditor({
             <h2 className="st-group-title">Header</h2>
             <div className="st-field-grid">
               <div className="st-field">
-                <label className="st-label" htmlFor="battle-title">
-                  Battle title
-                </label>
+                <div className="st-label-row">
+                  <label className="st-label" htmlFor="battle-title">
+                    Battle title
+                  </label>
+                  {presetOriginal && (battle.title ?? '') !== (presetOriginal.title ?? '') && (
+                    <button className="st-text-link st-text-link--sm" type="button" onClick={() => restoreGeneral('title')}>
+                      Reset
+                    </button>
+                  )}
+                </div>
                 <input
                   id="battle-title"
                   type="text"
@@ -785,13 +827,19 @@ export default function BattleEditor({
                   placeholder="e.g. Battle of Waterloo"
                   onChange={(e) => updateField('title', e.target.value)}
                 />
-                <button className="st-text-link" type="button" onClick={() => restoreGeneral('title')}>Restore title</button>
               </div>
 
               <div className="st-field">
-                <label className="st-label" htmlFor="battle-subtitle">
-                  Subtitle or conflict
-                </label>
+                <div className="st-label-row">
+                  <label className="st-label" htmlFor="battle-subtitle">
+                    Subtitle or conflict
+                  </label>
+                  {presetOriginal && (battle.subtitle ?? '') !== (presetOriginal.subtitle ?? '') && (
+                    <button className="st-text-link st-text-link--sm" type="button" onClick={() => restoreGeneral('subtitle')}>
+                      Reset
+                    </button>
+                  )}
+                </div>
                 <input
                   id="battle-subtitle"
                   type="text"
@@ -800,7 +848,6 @@ export default function BattleEditor({
                   placeholder="e.g. Part of the War of the Seventh Coalition"
                   onChange={(e) => updateField('subtitle', e.target.value)}
                 />
-                <button className="st-text-link" type="button" onClick={() => restoreGeneral('subtitle')}>Restore subtitle</button>
               </div>
             </div>
 
@@ -830,9 +877,16 @@ export default function BattleEditor({
               onChange={(val) => updateField('image', val)}
             />
             <div className="st-field">
-              <label className="st-label" htmlFor="battle-caption">
-                Image caption
-              </label>
+              <div className="st-label-row">
+                <label className="st-label" htmlFor="battle-caption">
+                  Image caption
+                </label>
+                {presetOriginal && (battle.caption ?? '') !== (presetOriginal.caption ?? '') && (
+                  <button className="st-text-link st-text-link--sm" type="button" onClick={() => restoreGeneral('caption')}>
+                    Reset
+                  </button>
+                )}
+              </div>
               <input
                 id="battle-caption"
                 type="text"
@@ -841,7 +895,6 @@ export default function BattleEditor({
                 placeholder="Short description below the image"
                 onChange={(e) => updateField('caption', e.target.value)}
               />
-              <button className="st-text-link" type="button" onClick={() => restoreGeneral('caption')}>Restore caption</button>
             </div>
           </section>
 
@@ -938,10 +991,6 @@ export default function BattleEditor({
               />
             );
           })}
-
-          <button type="button" className="st-btn st-btn--secondary" onClick={restoreDetails}>
-            Restore summary
-          </button>
 
           {(!battle.territory || !battle.civilian) && (
             <p className="st-inline-note">

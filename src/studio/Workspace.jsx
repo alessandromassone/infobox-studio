@@ -78,15 +78,19 @@ function IconExpandPane({ expanded, size = 14 }) {
 export default function Workspace({
   title,
   subtitle,
+  storageKey: storageKeyProp,
   editor,
   preview,
   exportName,
   projectActions,
+  isEmpty = false,
+  emptyHint = 'Add a title, preset, or field on the left to see the live infobox here.',
+  showCardSyntax = false,
 }) {
   const exportRef = useRef(null);
   const editorBodyRef = useRef(null);
   const widthInputId = useId();
-  const storageKey = slugifyKey(title);
+  const storageKey = slugifyKey(storageKeyProp || title);
 
   const [mobilePane, setMobilePane] = useState('editor');
   const [widthsByKey, setWidthsByKey] = useState(() => ({
@@ -197,7 +201,7 @@ export default function Workspace({
             </div>
           </header>
 
-          <LinkStyleBar editorContainerRef={editorBodyRef} />
+          <LinkStyleBar editorContainerRef={editorBodyRef} showCardSyntax={showCardSyntax} />
 
           <div ref={editorBodyRef} className="studio-editor-body">{editor}</div>
         </section>
@@ -291,10 +295,16 @@ export default function Workspace({
           </div>
 
           <div className="studio-stage">
-            <div className="studio-stage-canvas">
+            <div className={`studio-stage-canvas${isEmpty ? ' is-empty' : ''}`}>
+              {isEmpty && (
+                <div className="studio-preview-empty" aria-live="polite">
+                  <p className="studio-preview-empty-title">Live preview</p>
+                  <p className="studio-preview-empty-body">{emptyHint}</p>
+                </div>
+              )}
               <div
                 ref={exportRef}
-                className="studio-export-frame"
+                className={`studio-export-frame${isEmpty ? ' is-empty-frame' : ''}`}
                 data-card-width={customWidth !== null ? 'custom' : 'auto'}
                 style={customWidth !== null ? { '--studio-card-width': `${customWidth}px` } : undefined}
               >

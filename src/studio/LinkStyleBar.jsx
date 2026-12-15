@@ -36,7 +36,7 @@ function truncatePreview(text, max = 26) {
   return `${clean.slice(0, max - 1)}…`;
 }
 
-export default function LinkStyleBar({ editorContainerRef }) {
+export default function LinkStyleBar({ editorContainerRef, showCardSyntax = false }) {
   const lastFieldRef = useRef(null);
   const lastRangeRef = useRef({ start: 0, end: 0 });
   const fallbackInputRef = useRef(null);
@@ -202,35 +202,33 @@ export default function LinkStyleBar({ editorContainerRef }) {
   return (
     <div className="studio-format-bar" role="region" aria-label="Simulated link formatting">
       <div className="studio-format-bar-row">
-        <div className="studio-format-bar-primary">
-          <button
-            type="button"
-            className={`studio-link-btn${canApplyDirectly ? ' is-ready' : ''}${selectionInfo.isWrapped ? ' is-active' : ''}`}
-            aria-pressed={canApplyDirectly ? selectionInfo.isWrapped : undefined}
-            aria-expanded={!canApplyDirectly ? fallbackOpen : undefined}
-            aria-controls={!canApplyDirectly ? fallbackId : undefined}
-            onMouseDown={(e) => {
-              // Keep selection active in the current input/textarea when clicking with mouse
-              e.preventDefault();
-            }}
-            onClick={handleLinkButtonClick}
-          >
-            <IconLink size={14} />
-            <span>{selectionInfo.isWrapped && canApplyDirectly ? 'Remove link' : 'Link style'}</span>
-          </button>
+        <button
+          type="button"
+          className={`studio-link-btn${canApplyDirectly ? ' is-ready' : ''}${selectionInfo.isWrapped ? ' is-active' : ''}`}
+          aria-pressed={canApplyDirectly ? selectionInfo.isWrapped : undefined}
+          aria-expanded={!canApplyDirectly ? fallbackOpen : undefined}
+          aria-controls={!canApplyDirectly ? fallbackId : undefined}
+          onMouseDown={(e) => {
+            // Keep selection active in the current input/textarea when clicking with mouse
+            e.preventDefault();
+          }}
+          onClick={handleLinkButtonClick}
+        >
+          <IconLink size={14} />
+          <span>{selectionInfo.isWrapped && canApplyDirectly ? 'Remove link' : 'Link style'}</span>
+        </button>
 
-          <span className="studio-format-hint">
-            {canApplyDirectly ? (
-              <>
-                Selection: <strong className="studio-format-selection">&ldquo;{truncatePreview(selectionInfo.selectedText)}&rdquo;</strong>
-              </>
-            ) : (
-              <>
-                Select words in any field or use <code>[[text]]</code>
-              </>
-            )}
-          </span>
-        </div>
+        <span className="studio-format-hint">
+          {canApplyDirectly ? (
+            <>
+              Selection: <strong className="studio-format-selection">&ldquo;{truncatePreview(selectionInfo.selectedText)}&rdquo;</strong>
+            </>
+          ) : (
+            <>
+              Select text in any field or type <code>[[text]]</code>
+            </>
+          )}
+        </span>
 
         <button
           type="button"
@@ -281,8 +279,14 @@ export default function LinkStyleBar({ editorContainerRef }) {
         <div id={helpId} className="studio-format-help">
           <p>
             <code>[[text]]</code> or <code>*text*</code> apply blue link styling (preserved in preview and PDF).{' '}
-            <code>{"'''bold'''"}</code>, <code>{"''italic''"}</code>, and <code>{'^{superscript}'}</code> format text.{' '}
-            Clickable hyperlinks are managed separately (Link field or <code>{'<a href="https://...">text</a>'}</code>).
+            <code>{"'''bold'''"}</code>, <code>{"''italic''"}</code>, and <code>{'^{superscript}'}</code> format text.
+            {showCardSyntax && (
+              <>
+                {' '}Use <code>{'{{increase}}'}</code>, <code>{'{{decrease}}'}</code>,{' '}
+                <code>{'{{color | #244c85 | text}}'}</code>, and <code>--</code> for arrows, colour, and en-dashes.
+              </>
+            )}{' '}
+            Clickable hyperlinks use the Link field or <code>{'<a href="https://...">text</a>'}</code>.
           </p>
         </div>
       )}
