@@ -4,6 +4,8 @@ export const projectKinds = {
   battle: 'Battle',
 }
 
+export const defaultDraftKeys = { biography: 'card-biography', election: 'card-election', battle: 'Battle' }
+
 export function projectPath({ kind, id }) {
   return `/${kind}/${id}`
 }

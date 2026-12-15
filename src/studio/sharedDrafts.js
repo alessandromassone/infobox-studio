@@ -1,4 +1,4 @@
-import { markSharedDraftSaved } from './projectStore.js'
+import { acknowledgeSharedDraft } from './projectStore.js'
 import { sharedDraftMaxBytes } from './sharedDraftRules.js'
 
 const streams = new Map()
@@ -13,13 +13,25 @@ export function subscribeToSharedDrafts(listener) {
 
 export const sharedDraftStatus = (key) => streams.get(key)?.status ?? idle
 
+export function withSharedIdentity(record) {
+  if (record.sharing) return record
+  return {
+    ...record,
+    sharing: {
+      id: crypto.randomUUID(),
+      editorToken: (crypto.randomUUID() + crypto.randomUUID()).replaceAll('-', ''),
+      version: 0,
+    },
+  }
+}
+
 function setStatus(stream, status) {
   stream.status = status
   listeners.forEach((listen) => listen())
 }
 
 function schedule(stream, delay = 700) {
-  if (stream.timer || stream.writing) return
+  if (stream.timer || stream.writing || stream.status?.phase === 'conflict') return
   stream.timer = setTimeout(() => {
     stream.timer = null
     void save(stream)
@@ -27,75 +39,86 @@ function schedule(stream, delay = 700) {
 }
 
 async function save(stream) {
-  const snapshot = stream.pending
+  const snapshot = stream.retry ?? stream.pending
   if (!snapshot) return
-  stream.pending = null
+  if (stream.retry) stream.retry = null
+  else stream.pending = null
   stream.writing = true
-  const { record, revision, title } = snapshot
+  const { record, title } = snapshot
+  const revision = stream.version + 1
+  const { id, editorToken } = record.sharing
   let retryable = true
+  let retryDelay
   try {
-    const body = JSON.stringify({
-      id: stream.id, editorToken: stream.editorToken, revision, kind: record.kind, document: record.value, title,
-    })
+    const body = JSON.stringify({ id, editorToken, revision, kind: record.kind, document: record.value, title })
     const bytes = new Blob([body]).size
     if (bytes > sharedDraftMaxBytes) {
       retryable = false
-      throw new Error('This draft is too large for shared storage. Download an editable backup.')
+      throw new Error('This project is too large to share. Download a backup to move it to another browser.')
     }
     const response = await fetch(endpoint, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
       keepalive: bytes <= 60 * 1024, signal: AbortSignal.timeout(10000),
     })
+    if (response.status === 409) {
+      setStatus(stream, { phase: 'conflict', id })
+      return
+    }
     if (!response.ok) {
       retryable = response.status === 429 || (response.status >= 500 && response.status !== 507)
       const problem = await response.json().catch(() => null)
       throw new Error(problem?.message || 'Shared autosave failed.')
     }
-    markSharedDraftSaved(record)
-    if (!stream.pending) setStatus(stream, { phase: 'saved', id: stream.id })
+    stream.version = revision
+    void acknowledgeSharedDraft(record, revision).catch(() => {
+      // The confirmed copy remains available through the shared library.
+    })
+    if (!stream.pending) setStatus(stream, { phase: 'saved', id })
   } catch (error) {
-    if (!stream.pending) {
-      stream.pending = snapshot
-      setStatus(stream, { phase: 'error', message: error.message })
+    if (retryable && snapshot.retries < 2) {
+      snapshot.retries += 1
+      stream.retry = snapshot
+      retryDelay = snapshot.retries * 2000
+    } else {
+      if (!stream.pending) stream.pending = snapshot
+      setStatus(stream, { phase: stream.version && retryable ? 'retry' : 'error', message: error.message })
     }
   } finally {
     stream.writing = false
-    if (stream.pending && stream.pending !== snapshot) schedule(stream)
-    else if (stream.pending && retryable && snapshot.retries < 2) {
-      snapshot.retries += 1
-      schedule(stream, snapshot.retries * 2000)
-    }
+    if (retryDelay) schedule(stream, retryDelay)
+    else if (stream.pending && stream.pending !== snapshot && stream.status?.phase !== 'retry') schedule(stream)
   }
 }
 
-export function queueSharedDraft(record, title) {
-  if (!record?.kind) return
+function getStream(record) {
   let stream = streams.get(record.key)
   if (!stream) {
-    stream = {
-      id: crypto.randomUUID(),
-      editorToken: (crypto.randomUUID() + crypto.randomUUID()).replaceAll('-', ''),
-      revision: 0,
-    }
+    stream = { version: record.sharing.version ?? 0 }
     streams.set(record.key, stream)
   }
-  if (title) stream.title = title
-  stream.pending = { record, title: stream.title, revision: ++stream.revision, retries: 0 }
+  return stream
+}
+
+export function queueSharedDraft(record, title) {
+  const stream = getStream(record)
+  if (stream.status?.phase === 'conflict') return
+  stream.pending = { record, title, retries: 0 }
   setStatus(stream, { phase: 'saving' })
   schedule(stream)
 }
 
-export function moveSharedDraft(from, to) {
-  const stream = streams.get(from)
-  if (!stream || from === to) return
-  streams.set(to, stream)
-  streams.delete(from)
-  listeners.forEach((listen) => listen())
+export function resumeSharedDraft(record, title) {
+  if (!record.sharing || streams.has(record.key)) return
+  if (record.sharing.savedRevision === record.revision) {
+    setStatus(getStream(record), { phase: 'saved', id: record.sharing.id })
+  } else {
+    queueSharedDraft(record, title)
+  }
 }
 
 globalThis.window?.addEventListener('online', () => {
   for (const stream of streams.values()) {
-    if (stream.pending) {
+    if (stream.pending && stream.status?.phase !== 'conflict') {
       setStatus(stream, { phase: 'saving' })
       schedule(stream)
     }
@@ -105,7 +128,7 @@ globalThis.window?.addEventListener('online', () => {
 globalThis.document?.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'hidden') return
   for (const stream of streams.values()) {
-    if (!stream.pending || !stream.timer || stream.writing) continue
+    if (!stream.timer || stream.writing) continue
     clearTimeout(stream.timer)
     stream.timer = null
     void save(stream)

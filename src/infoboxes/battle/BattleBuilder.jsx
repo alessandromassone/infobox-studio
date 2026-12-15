@@ -14,7 +14,7 @@ export default function BattleBuilder() {
   return (
     <Workspace
       title="Battle"
-      projectActions={<ProjectActions kind="battle" document={battle} draft={persistence} />}
+      projectActions={<ProjectActions kind="battle" draft={persistence} />}
       exportName={battle.title || 'battle'}
       editor={<BattleEditor {...{ battle, setBattle, presets, createBattle, createEntry, sideSections, detailSections, leaderStatuses }} />}
       preview={<BattlePreview battle={battle} onMarkerMove={(position) => {

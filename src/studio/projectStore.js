@@ -1,5 +1,5 @@
 import { clearJournal, journalDraft, listFullDraftBackups, readJournal, readLocal, recoverDraft } from './draftJournal.js'
-import { projectKinds } from './projectRoutes.js'
+import { defaultDraftKeys, projectKinds } from './projectRoutes.js'
 
 const databaseName = 'infobox-studio'
 const editorSession = crypto.randomUUID()
@@ -17,6 +17,19 @@ function warnBeforeLeaving(event) {
 export function markSharedDraftSaved(record) {
   const pending = pendingDrafts.get(record.key)
   if (pending?.record.revision === record.revision) pending.shared = true
+}
+
+export function acknowledgeSharedDraft(record, version) {
+  markSharedDraftSaved(record)
+  return transaction('drafts', 'readwrite', (store) => {
+    const request = store.get(record.key)
+    request.onsuccess = () => {
+      const current = request.result
+      if (current?.sharing?.id === record.sharing.id && (current.sharing.version ?? 0) < version) {
+        store.put({ ...current, sharing: { ...current.sharing, version, savedRevision: record.revision } })
+      }
+    }
+  })
 }
 
 function keepPending(record, project) {
@@ -109,6 +122,8 @@ export function makeDraft(key, value, baseRevision, previous, dirty = true, kind
     key, kind, value, baseRevision, dirty, revision: crypto.randomUUID(), editorSession,
     parentRevision: previous?.revision ?? null,
     edited: Math.max(Date.now(), (previous?.edited || 0) + 1),
+    ...(previous?.sharing ? { sharing: previous.sharing } : {}),
+    ...(previous?.sourceSharedId ? { sourceSharedId: previous.sourceSharedId } : {}),
   }
 }
 
@@ -123,7 +138,11 @@ function writeDraft(record) {
     request.onsuccess = () => {
       const current = request.result
       const replace = newer(record, current)
-      if (replace) store.put(record)
+      if (replace) {
+        const acknowledged = current?.sharing?.id && current.sharing.id === record.sharing?.id &&
+          current.sharing.version > record.sharing.version
+        store.put(acknowledged ? { ...record, sharing: current.sharing } : record)
+      }
       const competing = record.dirty && current?.dirty && record.editorSession && current.editorSession
         && record.editorSession !== current.editorSession && record.revision !== current.revision
         && record.parentRevision !== current.revision && current.parentRevision !== record.revision
@@ -235,51 +254,38 @@ export function persistDraft(record, previous, project) {
   })
 }
 
-export const listProjects = () => read('projects')
-
-export function saveProject({ id, kind, title, snapshot, baseRevision }) {
-  const projectId = id ?? crypto.randomUUID()
-  return transaction('projects', 'readwrite', (store, done) => {
-    const request = store.get(projectId)
-    request.onsuccess = () => {
-      const existing = request.result
-      if (id && (!existing || existing.revision !== baseRevision)) {
-        done(null)
-        return
-      }
-      const edited = Date.now()
-      const project = {
-        id: projectId, kind, title, document: snapshot.value, edited, revision: crypto.randomUUID(),
-        savedFrom: existing ? { edited: snapshot.edited, revision: snapshot.revision, baseRevision } : null,
-        created_at: existing?.created_at || new Date(edited).toISOString(),
-        remoteVersion: existing?.remoteVersion || null, dirty: true,
-      }
-      store.put(project)
-      done(project)
+export async function listLocalEntries() {
+  const [storedDrafts, storedProjects] = await Promise.allSettled([read('drafts'), read('projects')])
+  const drafts = new Map((storedDrafts.value ?? []).map((draft) => [draft.key, draft]))
+  for (const draft of listRecoverableDrafts()) {
+    if (newer(draft, drafts.get(draft.key))) drafts.set(draft.key, draft)
+  }
+  for (const [kind, key] of Object.entries(defaultDraftKeys)) {
+    const value = !drafts.has(key) && readLocal(legacyKey(key))
+    if (value) drafts.set(key, { key, kind, value, edited: 0 })
+  }
+  for (const project of storedProjects.value ?? []) {
+    const key = `project:${project.id}`
+    const draft = drafts.get(key)
+    if (!draft || (!draft.dirty && draft.baseRevision !== project.revision)) {
+      drafts.set(key, { key, kind: project.kind, value: project.document, title: project.title, edited: project.edited })
     }
-  })
+  }
+  return [...drafts.values()].filter((draft) => Object.hasOwn(projectKinds, draft.kind)).map(({
+    key, kind, value, edited, title, sharing, sourceSharedId,
+  }) => ({ key, kind, title: value.title?.trim() || title, edited, sharedId: sharing?.id || sourceSharedId, ownsShared: Boolean(sharing) }))
 }
 
-export function acceptRemote(snapshot, remote, pushed) {
+export function restoreLegacyProject(remote) {
   return transaction('projects', 'readwrite', (store) => {
     const request = store.get(remote.id)
     request.onsuccess = () => {
       const current = request.result
-      if (current?.revision !== snapshot?.revision) {
-        if (pushed && current && current.remoteVersion === snapshot.remoteVersion) {
-          store.put({ ...current, remoteVersion: remote.updated_at })
-        }
-        return
-      }
-      if (pushed) {
-        store.put({ ...current, remoteVersion: remote.updated_at, dirty: false })
-        return
-      }
-      store.put({
+      if (current) return
+      store.add({
         id: remote.id, kind: remote.kind, title: remote.title, document: remote.document,
         edited: Date.parse(remote.updated_at), created_at: remote.created_at,
         remoteVersion: remote.updated_at, revision: crypto.randomUUID(), dirty: false,
-        savedFrom: current?.savedFrom,
       })
     }
   })

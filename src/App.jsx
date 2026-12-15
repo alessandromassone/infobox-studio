@@ -3,16 +3,9 @@ import BiographyBuilder from './infoboxes/biography/BiographyBuilder';
 import ElectionBuilder from './infoboxes/election/ElectionBuilder';
 import BattleBuilder from './infoboxes/battle/BattleBuilder.jsx';
 import Projects from './studio/Projects.jsx';
-import SharedLibrary, { OpenSharedDraft } from './studio/SharedLibrary.jsx';
+import { OpenSharedDraft } from './studio/SharedLibrary.jsx';
 import ImportDraft from './studio/ImportDraft.jsx';
 import './studio/studio.css';
-
-const NAV_ITEMS = [
-  { to: '/biography', label: 'Biography', matchRoot: true },
-  { to: '/election', label: 'Election', matchRoot: false },
-  { to: '/battle', label: 'Battle', matchRoot: false },
-  { to: '/projects', label: 'Projects', matchRoot: false },
-];
 
 function StudioShell() {
   const { pathname, search, hash } = useLocation();
@@ -36,37 +29,23 @@ function StudioShell() {
             <span className="studio-brand-name">Infobox Studio</span>
           </NavLink>
 
-          <nav className="studio-nav" aria-label="Infobox types">
-            {NAV_ITEMS.map((item) => {
-              const isCurrent =
-                pathname === item.to || pathname.startsWith(`${item.to}/`) || (item.matchRoot && pathname === '/') ||
-                (item.to === '/projects' && (pathname === '/shared' || pathname.startsWith('/shared/')));
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={`studio-nav-link${isCurrent ? ' is-active' : ''}`}
-                  aria-current={isCurrent ? 'page' : undefined}
-                >
-                  {item.label}
-                </NavLink>
-              );
-            })}
-          </nav>
+          {pathname !== '/' && <nav aria-label="Projects">
+            <NavLink to="/" className="studio-nav-link">All projects</NavLink>
+          </nav>}
         </div>
       </header>
 
       <main id="studio-main" className="studio-main">
         <Routes>
-          <Route path="/" element={<BiographyBuilder key={editorKey} />} />
+          <Route path="/" element={<Projects />} />
           <Route path="/biography/:projectId?" element={<BiographyBuilder key={editorKey} />} />
           <Route path="/election/:projectId?" element={<ElectionBuilder key={editorKey} />} />
           <Route path="/battle/:projectId?" element={<BattleBuilder key={editorKey} />} />
-          <Route path="/projects" element={<Projects />} />
-          <Route path="/shared" element={<SharedLibrary />} />
+          <Route path="/projects" element={<Navigate to="/" replace />} />
+          <Route path="/shared" element={<Navigate to="/" replace />} />
           <Route path="/shared/:id" element={<OpenSharedDraft key={pathname} />} />
           <Route path="/import" element={<ImportDraft key={hash} token={hash.slice(1)} />} />
-          <Route path="*" element={<Navigate to="/biography" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
     </div>

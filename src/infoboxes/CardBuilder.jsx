@@ -245,6 +245,6 @@ export default function CardBuilder({ kind }) {
     </div>
   )
   return <Workspace title={title} exportName={draft.title || title} editor={editor}
-    projectActions={<ProjectActions kind={kind} document={draft} draft={persistence} />}
+    projectActions={<ProjectActions kind={kind} draft={persistence} />}
     preview={<CardPreview draft={draft} kind={kind} />} />
 }

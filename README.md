@@ -40,19 +40,15 @@ I campi si possono aggiungere con il pulsante oppure trascinare. **Link style** 
 
 Nelle battaglie, **Standardize flags** le allinea senza alterarne le proporzioni. Si possono usare anche le altezze individuali. In **Casualties and losses** si può passare a una colonna unica, compilare un riepilogo o conservare le colonne e aggiungere un totale. Entrambe le disposizioni mantengono le rispettive voci. Il sostegno in combattimento e quello non in combattimento si aggiungono dentro la colonna di ogni fazione. [Anni di piombo](https://en.wikipedia.org/wiki/Years_of_Lead_(Italy)) · [Battaglia di al-Yaarubiyah](https://en.wikipedia.org/wiki/Battle_of_al-Yaarubiyah)
 
-## Bozze e libreria progetti
+## Progetti
 
-Le bozze si salvano automaticamente in IndexedDB, comprese le immagini caricate, e si riaprono nel browser allo stesso indirizzo. La libreria conserva separatamente i progetti aggiunti con **Save project**. Se due schede salvano versioni concorrenti della stessa bozza, la versione sostituita viene recuperata nella libreria.
+Da **Projects** scegliere un tipo sotto **New project** per partire da una scheda vuota. **Open project** mostra il lavoro già iniziato. **Open** riapre il progetto disponibile sul dispositivo e **Open a copy** apre una scheda condivisa come copia modificabile. L’editor salva automaticamente e indica quando la scheda è pubblica.
 
-Se il browser rifiuta il salvataggio, **Draft recovery** nella libreria permette di tornare alla bozza rimasta nella tab o a una copia di emergenza disponibile nel browser. **Download draft backup** scarica un file modificabile che si può riaprire con **Open draft backup**. Prima di chiudere una tab con errori di salvataggio, scaricare il file di backup.
+Le modifiche vengono salvate in Supabase e nel browser. Su uno stesso browser, aprire di nuovo una propria scheda continua ad aggiornare il suo progetto condiviso. Quando due versioni entrano in conflitto, **Make a copy** permette di conservare il proprio lavoro in un progetto distinto. I lavori precedenti rimangono accessibili dalla schermata **Projects** sul browser in cui erano stati salvati.
 
-**Sync to cloud** copia i progetti salvati in Supabase su richiesta. L’accesso anonimo identifica il browser e le policy RLS isolano i progetti. Conservare i dati del sito per mantenere l’accesso a quella libreria cloud. La libreria locale funziona anche senza configurazione Supabase.
+In **Project options**, **Download backup** esporta un JSON modificabile. **Import backup** lo riapre dalla schermata **Projects**. Quando entrambi i salvataggi falliscono, l’editor propone subito il download del backup. Le schede oltre il limite di 3 MiB si possono conservare nel browser e trasferire come file.
 
-La [libreria condivisa](https://infobox-studio.vercel.app/shared) rende pubbliche le nuove modifiche salvate automaticamente. Il salvataggio su Supabase avviene separatamente dalla scrittura nel browser. Aprire una scheda condivisa crea una copia modificabile e le nuove modifiche alla copia compaiono come una scheda separata. I progetti già presenti nelle librerie private non vengono trasferiti in blocco. Le bozze fino a 3 MiB possono essere salvate nella libreria condivisa. Per le bozze più grandi è disponibile il backup su file.
-
-Per un altro ambiente, impostare `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` come in [`.env.example`](.env.example). La [migrazione SQL](supabase/migrations/20261215120000_create_projects.sql) crea la tabella e le policy. Abilitare **Allow anonymous sign-ins** in Supabase Auth.
-
-Applicare anche la [migrazione della libreria condivisa](supabase/migrations/20261215140000_create_shared_infobox_drafts.sql) e impostare `SUPABASE_URL` e `SUPABASE_SECRET_KEY` sul server.
+Per un altro ambiente applicare la [migrazione della libreria condivisa](supabase/migrations/20261215140000_create_shared_infobox_drafts.sql) e impostare `SUPABASE_URL` e `SUPABASE_SECRET_KEY` sul server. L’app può recuperare progetti sincronizzati con la [libreria precedente](supabase/migrations/20261215120000_create_projects.sql) se nel browser è ancora attiva la sessione originale e sono impostate le variabili pubbliche dello stesso Supabase.
 
 ## Esportazione
 
@@ -64,7 +60,7 @@ Le immagini da URL devono permettere al browser di scaricarle. Se il sito remoto
 
 1. Collegare [Google Drive](https://support.claude.com/en/articles/10166901-use-google-workspace-connectors) a Claude. Nella pagina **Connectors**, aggiungere [il connettore personalizzato](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) **Infobox Studio**, con URL `https://infobox-studio.vercel.app/mcp` e metodo **No sign-in**. Nei piani Team o Enterprise, l’aggiunta avviene dalle impostazioni dell’organizzazione.
 2. Dare a Claude il link del Google Doc e chiedere di creare una scheda con Infobox Studio. Per esempio, «Leggi questo documento, crea un'infobox di battaglia con Infobox Studio, lascia vuoti i dati che mancano e dammi il link della bozza».
-3. Aprire il link. L’editor salva le modifiche della bozza nel browser. **Save project** la aggiunge alla libreria e **Download PDF** esporta la grafica con testo vettoriale.
+3. Aprire il link. La scheda è disponibile in **Projects**. Le modifiche vengono salvate automaticamente e **Download PDF** esporta la grafica con testo vettoriale.
 
 Il connettore MCP usa Streamable HTTP. `get_infobox_schema` descrive i campi per `biography`, `election` o `battle`. `create_infobox_draft` accetta `{ document: { kind, title, ... } }` e restituisce `url`, `expiresAt`, `kind` e `title`. Per le immagini si usano URL HTTPS diretti, come quelli forniti nel documento, o risorse locali `/presets/`.
 

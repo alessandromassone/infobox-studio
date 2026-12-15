@@ -1,54 +1,121 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { downloadDraftBackup, readDraftBackup } from './draftBackup.js'
-import { cloudConfigured, syncProjects } from './projectCloud.js'
-import { draftPath, projectKinds, projectPath } from './projectRoutes.js'
-import { listRecoverableDrafts, listProjects, makeDraft, persistDraft } from './projectStore.js'
+import { createBattle } from '../infoboxes/battle/battleModel.js'
+import { readDraftBackup } from './draftBackup.js'
+import { restoreLegacyProjects } from './projectCloud.js'
+import { draftPath, projectKinds } from './projectRoutes.js'
+import { listLocalEntries, makeDraft, persistDraft } from './projectStore.js'
+import { sharedDraftPath } from './sharedDraftRules.js'
 import './projects.css'
 
-const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' })
+const projectDescriptions = {
+  biography: 'People, careers and dates',
+  election: 'Candidates, votes and results',
+  battle: 'Forces, locations and outcomes',
+}
 
 export function ProjectLoading({ error }) {
   return <section className="project-library" aria-live="polite">
-    <p>{error || 'Loading infobox…'}</p>
-    {error && <Link className="st-btn st-btn--secondary" to="/projects">Go to the project library</Link>}
+    <p>{error || 'Opening project…'}</p>
+    {error && <Link className="st-btn st-btn--secondary" to="/">All projects</Link>}
   </section>
+}
+
+function combineProjects(locals, shared) {
+  const localByShared = new Map()
+  for (const project of locals) {
+    if (!project.sharedId) continue
+    const existing = localByShared.get(project.sharedId)
+    if (!existing || (project.ownsShared && !existing.ownsShared) ||
+      (project.ownsShared === existing.ownsShared && project.edited > existing.edited)) {
+      localByShared.set(project.sharedId, project)
+    }
+  }
+
+  const byId = new Map()
+  for (const project of shared) {
+    const local = localByShared.get(project.id)
+    byId.set(project.id, {
+      ...project, action: local ? 'Open' : 'Open a copy',
+      href: local ? draftPath(local) : sharedDraftPath(project.id),
+      edited: Math.max(Date.parse(project.updated_at), local?.edited ?? 0),
+      title: local?.title || project.title,
+    })
+  }
+  for (const project of locals) {
+    const id = project.sharedId || project.key
+    if (byId.has(id) || (project.sharedId && localByShared.get(project.sharedId) !== project)) continue
+    byId.set(id, { ...project, id, action: 'Open', href: draftPath(project) })
+  }
+  return [...byId.values()].sort((a, b) => b.edited - a.edited)
 }
 
 export default function Projects() {
   const navigate = useNavigate()
   const fileInput = useRef(null)
-  const [projects, setProjects] = useState(null)
-  const [message, setMessage] = useState('')
-  const [syncing, setSyncing] = useState(false)
-  const [backupStatus, setBackupStatus] = useState('')
-  const [openingBackup, setOpeningBackup] = useState(false)
-  const recoverable = listRecoverableDrafts()
+  const [locals, setLocals] = useState(null)
+  const [shared, setShared] = useState([])
+  const [page, setPage] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [sharedError, setSharedError] = useState('')
+  const [importError, setImportError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const request = useRef(null)
+
+  async function fetchProjects(nextPage, signal) {
+    setLoading(true)
+    setSharedError('')
+    try {
+      const response = await fetch(`/api/shared-drafts?page=${nextPage}`, {
+        signal: typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : signal,
+      })
+      if (!response.ok) throw new Error()
+      const data = await response.json()
+      if (signal.aborted) return
+      setShared((previous) => nextPage === 0 ? data.drafts : [
+        ...new Map([...previous, ...data.drafts].map((project) => [project.id, project])).values(),
+      ])
+      setHasMore(data.hasMore)
+      setPage(nextPage)
+    } catch {
+      if (!signal.aborted) setSharedError('Shared projects are temporarily unavailable.')
+    } finally {
+      if (!signal.aborted) setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    let active = true
-    listProjects().then((items) => {
-      if (active) setProjects(items)
-    }).catch(() => {
-      if (active) setMessage('Could not open the local library.')
+    const controller = new AbortController()
+    request.current = controller
+    void fetchProjects(0, controller.signal)
+    const refresh = async () => {
+      const items = await listLocalEntries()
+      if (!controller.signal.aborted) setLocals(items)
+    }
+    void refresh()
+    void restoreLegacyProjects().then((restored) => {
+      if (restored && !controller.signal.aborted) return refresh()
     })
-    return () => { active = false }
+    return () => controller.abort()
   }, [])
 
-  async function sync() {
-    setSyncing(true)
-    setMessage('Syncing…')
+  async function openNew(kind, document) {
+    const draft = makeDraft(`connector:${crypto.randomUUID()}`, document, null, undefined, false, kind)
+    await persistDraft(draft).catch(() => {
+      // The new project can still open from memory when browser storage is unavailable.
+    })
+    if (!request.current?.signal.aborted) navigate(draftPath(draft))
+  }
+
+  async function start(kind) {
+    setBusy(true)
+    const document = kind === 'battle' ? createBattle() : { title: '', blocks: [] }
     try {
-      const { conflicts, failures } = await syncProjects()
-      setProjects(await listProjects())
-      const issues = []
-      if (conflicts) issues.push(`Cloud conflicts: ${conflicts}. Your local versions are still in the library and can be saved as copies.`)
-      if (failures) issues.push(`Projects to retry: ${failures}.`)
-      setMessage(issues.join(' ') || 'Library synced.')
-    } catch {
-      setMessage('Sync failed. Your local projects are still available.')
+      await openNew(kind, document)
     } finally {
-      setSyncing(false)
+      setBusy(false)
     }
   }
 
@@ -56,69 +123,63 @@ export default function Projects() {
     const file = event.target.files[0]
     event.target.value = ''
     if (!file) return
-    setOpeningBackup(true)
-    setBackupStatus('')
+    setBusy(true)
+    setImportError('')
     try {
       const { kind, document } = readDraftBackup(await file.text())
-      const draft = makeDraft(`connector:${crypto.randomUUID()}`, document, null, undefined, true, kind)
-      await persistDraft(draft).catch(() => {
-        // The editor can still reopen the draft held in memory.
-      })
-      if (window.location.pathname === '/projects') navigate(draftPath(draft))
+      await openNew(kind, document)
     } catch {
-      setBackupStatus('Could not open this Infobox Studio backup.')
+      setImportError('Could not open this Infobox Studio backup.')
     } finally {
-      setOpeningBackup(false)
+      setBusy(false)
     }
   }
 
-  return (
-    <section className="project-library">
-      <h1>Project library</h1>
-      <p>Drafts are saved automatically in this browser. Use “Save project” in the editor to add an infobox to your library.</p>
-      <nav className="project-buttons" aria-label="Drafts by type">
-        <Link className="st-btn st-btn--secondary" to="/shared">Shared library</Link>
-        {Object.entries(projectKinds).map(([kind, label]) => (
-          <Link className="st-btn st-btn--secondary" key={kind} to={`/${kind}`}>{label} draft</Link>
-        ))}
-      </nav>
-      {recoverable.length > 0 && <section className="project-recovery" aria-labelledby="project-recovery-heading">
-        <h2 id="project-recovery-heading">Draft recovery</h2>
-        <p>Resume editing or download a backup before closing this tab.</p>
-        <ul className="project-list">
-          {recoverable.map((draft) => <li key={draft.key}>
-            <div className="project-buttons">
-              <Link to={draftPath(draft)}>{draft.value.title || projectKinds[draft.kind]}</Link>
-              <button type="button" className="st-btn st-btn--secondary"
-                onClick={() => downloadDraftBackup(draft)}>Download draft backup</button>
-            </div>
+  const projects = combineProjects(locals ?? [], shared)
+  return <section className="project-library projects-home" aria-labelledby="projects-title">
+    <h1 id="projects-title">Projects</h1>
+    <div className="projects-layout">
+      <section className="projects-panel" aria-labelledby="new-project-title">
+        <h2 id="new-project-title">New project</h2>
+        <div className="project-types">
+          {Object.entries(projectKinds).map(([kind, label]) => (
+            <button type="button" className="project-type" key={kind} disabled={busy} onClick={() => start(kind)}>
+              <span><strong>{label}</strong><small>{projectDescriptions[kind]}</small></span>
+              <span aria-hidden="true">→</span>
+            </button>
+          ))}
+        </div>
+        <p className="projects-note">Edits are saved automatically and shared with anyone who can open this app.</p>
+      </section>
+      <section className="projects-panel projects-existing" aria-labelledby="open-project-title">
+        <div className="projects-list-heading">
+          <h2 id="open-project-title">Open project</h2>
+          <input ref={fileInput} hidden type="file" accept=".json,application/json" onChange={openBackup} />
+          <button type="button" className="project-text-button" disabled={busy}
+            onClick={() => fileInput.current.click()}>Import backup</button>
+        </div>
+        {importError && <p role="status">{importError}</p>}
+        {projects.length === 0 && (loading || !locals) && <p className="projects-empty" role="status">Loading projects…</p>}
+        {projects.length === 0 && !loading && locals && !sharedError &&
+          <p className="projects-empty">No projects yet. Choose a type to start.</p>}
+        {projects.length > 0 && <ul className="project-list">
+          {projects.map((project) => <li key={project.id}>
+            <Link to={project.href} className="project-row">
+              <span className="project-row-name">
+                <strong>{project.title || `Untitled ${projectKinds[project.kind].toLowerCase()}`}</strong>
+                <small>{projectKinds[project.kind]}{project.edited > 0 && ` · ${dateFormatter.format(project.edited)}`}</small>
+              </span>
+              <span className="project-row-action">{project.action}<span aria-hidden="true"> →</span></span>
+            </Link>
           </li>)}
-        </ul>
-      </section>}
-      <div className="project-buttons project-backup-actions">
-        <input ref={fileInput} hidden type="file" accept=".json,application/json" onChange={openBackup} />
-        <button type="button" className="st-btn st-btn--secondary" disabled={openingBackup}
-          onClick={() => fileInput.current.click()}>{openingBackup ? 'Opening…' : 'Open draft backup'}</button>
-      </div>
-      {backupStatus && <p role="status">{backupStatus}</p>}
-      <div className="project-cloud">
-        <h2>Cloud sync</h2>
-        <p>{cloudConfigured
-          ? 'Cloud sync uses a private, anonymous account linked to this browser. Clearing site data removes access to your cloud library.'
-          : 'Cloud sync is unavailable. You can still save and open projects in this browser.'}</p>
-        {cloudConfigured && <button type="button" className="st-btn st-btn--secondary" disabled={syncing} onClick={sync}>Sync to cloud</button>}
-      </div>
-      <p role="status">{message}</p>
-      {projects?.length === 0 && <p>Your project library is empty.</p>}
-      {!projects && !message && <p>Loading projects…</p>}
-      {projects?.length > 0 && <ul className="project-list">
-        {[...projects].sort((a, b) => b.edited - a.edited).map((project) => (
-          <li key={project.id}>
-            <Link to={projectPath(project)}>{project.title}</Link>
-            <span>{projectKinds[project.kind]} · {dateFormatter.format(project.edited)} · {project.dirty ? 'Local' : 'Synced'}</span>
-          </li>
-        ))}
-      </ul>}
-    </section>
-  )
+        </ul>}
+        {sharedError && <p className="projects-feedback" role="status">
+          {sharedError} <button type="button" className="project-text-button"
+            onClick={() => fetchProjects(shared.length ? page + 1 : 0, request.current.signal)}>Retry</button>
+        </p>}
+        {hasMore && !sharedError && <button type="button" className="project-text-button project-more" disabled={loading}
+          onClick={() => fetchProjects(page + 1, request.current.signal)}>Load more</button>}
+      </section>
+    </div>
+  </section>
 }
