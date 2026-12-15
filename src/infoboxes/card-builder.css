@@ -49,9 +49,12 @@
 .encyclopedia-figure figcaption { margin-top: 4px; }
 .encyclopedia-list { margin: 0; padding-inline-start: 1.2em; }
 .encyclopedia-navigation { display: flex; justify-content: space-between; gap: 6px; text-align: center; }
+.encyclopedia-navigation > * { flex: 1 1 0; min-width: 0; }
+.encyclopedia-navigation > :first-child { text-align: left; }
+.encyclopedia-navigation > :last-child { text-align: right; }
 .encyclopedia-comparison { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .encyclopedia-comparison + .encyclopedia-comparison { border-top: 1px solid #a2a9b1; margin-top: 8px; }
-.encyclopedia-comparison th { width: 24%; }
+.encyclopedia-comparison th { width: 28%; hyphens: auto; }
 .encyclopedia-comparison td { text-align: center; }
 .encyclopedia-color { min-height: 5px; }
 .encyclopedia-card hr { border: 0; border-top: 1px solid #a2a9b1; }

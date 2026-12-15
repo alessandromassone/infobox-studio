@@ -1,7 +1,7 @@
 export const visualProperties = [
   'display', 'box-sizing', 'width', 'height', 'min-width', 'min-height', 'max-width', 'max-height',
   'position', 'top', 'left', 'right', 'bottom', 'z-index', 'transform', 'transform-origin',
-  'overflow', 'overflow-wrap', 'word-break', 'white-space',
+  'overflow', 'overflow-wrap', 'word-break', 'white-space', 'hyphens',
   'margin', 'padding', 'border', 'border-top', 'border-right', 'border-bottom', 'border-left',
   'border-radius', 'border-spacing', 'border-collapse', 'table-layout', 'caption-side',
   'background-color', 'color', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant',
@@ -51,6 +51,13 @@ export async function captureInfobox(frame, { allowRemoteImages = false } = {}) 
     for (const property of visualProperties) {
       const value = computed.getPropertyValue(property)
       if (value) target.style.setProperty(property, value)
+    }
+    // Text may wrap differently in the print browser. Let content set its own height.
+    if (!element.style.height && !['IMG', 'BUTTON'].includes(element.tagName)) {
+      target.style.removeProperty('height')
+    }
+    if (element.parentElement && getComputedStyle(element.parentElement).display === 'flex') {
+      target.style.removeProperty('width')
     }
     if (element instanceof HTMLImageElement && (element.currentSrc || element.src)) {
       const source = element.currentSrc || element.src
