@@ -71,7 +71,7 @@ function startBrowser() {
     process.platform === 'win32' && `${process.env.LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`,
   ]
   const executablePath = paths.find((path) => path && existsSync(path))
-  if (!executablePath) throw new Error('Per scaricare il file installa Chrome o indica il suo percorso in CHROME_PATH. Puoi anche usare Stampa dal browser.')
+  if (!executablePath) throw new Error('Install Chrome or set its path with CHROME_PATH to download the file. You can also use Print from browser.')
   return puppeteer.launch({ executablePath, headless: true, timeout: 15000, protocolTimeout: 25000 })
 }
 
@@ -100,7 +100,7 @@ async function readBody(req) {
     total += chunk.byteLength
     if (total > maxRequestBytes) {
       req.resume()
-      throw new Error('Le immagini superano il limite di esportazione. Riduci la dimensione dei file.')
+      throw new Error('The images exceed the export limit. Reduce the file size.')
     }
     chunks.push(chunk)
   }
@@ -109,14 +109,14 @@ async function readBody(req) {
 
 async function parseRequest(req) {
   const size = Number(req.headers['content-length'] || 0)
-  if (size > maxRequestBytes) throw new Error('Le immagini superano il limite di esportazione. Riduci la dimensione dei file.')
+  if (size > maxRequestBytes) throw new Error('The images exceed the export limit. Reduce the file size.')
   const data = await readBody(req)
   if (!data || !['pdf', 'jpg'].includes(data.format) || typeof data.markup !== 'string' || Buffer.byteLength(data.markup) > maxRequestBytes
       || !Number.isFinite(data.width) || data.width < 1 || data.width > 3500
       || !Number.isFinite(data.height) || data.height < 1 || data.height > 10000
       || !Number.isFinite(data.widthMm) || data.widthMm < 25 || data.widthMm > 300
       || (data.format === 'pdf' && data.height * data.widthMm / data.width > 2000)) {
-    throw new Error('Dimensioni o formato di esportazione non validi.')
+    throw new Error('Invalid export dimensions or format.')
   }
   return { ...data, markup: sanitizeArtwork(data.markup) }
 }
@@ -187,10 +187,10 @@ function errorResponse(res, status, message) {
 
 export async function handleExport(req, res) {
   if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json')) {
-    return errorResponse(res, 415, 'Richiesta di esportazione non valida.')
+    return errorResponse(res, 415, 'Invalid export request.')
   }
-  if (req.headers['sec-fetch-site'] === 'cross-site') return errorResponse(res, 403, 'Origine della richiesta non valida.')
-  if (active >= (process.env.VERCEL === '1' ? 1 : 2)) return errorResponse(res, 503, 'Esportazione occupata. Riprova tra poco.')
+  if (req.headers['sec-fetch-site'] === 'cross-site') return errorResponse(res, 403, 'Invalid request origin.')
+  if (active >= (process.env.VERCEL === '1' ? 1 : 2)) return errorResponse(res, 503, 'The export service is busy. Try again shortly.')
 
   active++
   try {
@@ -198,7 +198,7 @@ export async function handleExport(req, res) {
     try {
       data = await parseRequest(req)
     } catch (error) {
-      return errorResponse(res, 400, error instanceof SyntaxError ? 'Richiesta di esportazione non valida.' : error.message)
+      return errorResponse(res, 400, error instanceof SyntaxError ? 'Invalid export request.' : error.message)
     }
     const result = await render(data)
     res.setHeader('Content-Type', data.format === 'pdf' ? 'application/pdf' : 'image/jpeg')
@@ -214,7 +214,7 @@ export async function handleExport(req, res) {
       return
     }
     console.error('Infobox export failed:', error.message)
-    const message = error.message.startsWith('Per scaricare') ? error.message : 'Il motore di esportazione non ha completato il file. Puoi usare Stampa dal browser.'
+    const message = error.message.startsWith('Install Chrome') ? error.message : 'The export service did not complete the file. You can use Print from browser.'
     errorResponse(res, 500, message)
   } finally {
     active--

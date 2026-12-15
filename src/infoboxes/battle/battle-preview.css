@@ -23,10 +23,79 @@
 .battle-side { width: 50%; }
 .battle-three-columns .battle-side { width: 33.333%; }
 .battle-entry { white-space: pre-wrap; }
+.battle-entry--uniform-flag {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  white-space: normal;
+}
+.battle-entry--uniform-flag .battle-bullet {
+  flex: 0 0 auto;
+  line-height: inherit;
+}
+.battle-flag-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 23px;
+  min-width: 23px;
+  max-width: 23px;
+  min-height: 18px;
+  margin-top: 1px;
+}
+.battle-entry-content {
+  flex: 1 1 0%;
+  min-width: 0;
+  white-space: pre-wrap;
+}
 .battle-indent-1 { padding-left: 0.6em; }
 .battle-indent-2 { padding-left: 1.2em; }
 .battle-entry-rule { margin: 0.35em 0; border: 0; border-top: 1px solid #a2a9b1; }
-.battle-flag { vertical-align: -0.15em; margin-right: 0.35em; max-width: 100%; }
+.battle-flag {
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+.battle-flag--uniform {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 23px;
+  max-height: 18px;
+  margin: 0;
+  vertical-align: middle;
+  object-fit: contain;
+  object-position: center;
+}
+.battle-support-group {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dotted #c8ccd1;
+}
+.battle-support-group:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.battle-support-label {
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #202122;
+  margin-bottom: 2px;
+}
+.battle-losses-single {
+  text-align: left;
+}
+.battle-losses-total {
+  text-align: left;
+}
+.battle-losses-total.has-columns-above {
+  border-top: 1px dotted #a2a9b1;
+  padding-top: 5px;
+}
 .battle-status { margin-left: 0.3em; font-weight: normal; }
 .battle-figure { margin: 0; text-align: center; }
 .battle-figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
@@ -50,4 +119,7 @@
 }
 .battle-map .battle-marker:focus-visible { outline: 2px solid #36c; outline-offset: 3px; }
 .battle-map .battle-marker:active { cursor: grabbing; }
-.battle-infobox .linktext { color: #36c; }
+.battle-infobox .linktext,
+.battle-infobox .rich-link { color: #3366cc; }
+.battle-infobox a { color: #3366cc; text-decoration: none; }
+.battle-infobox a:hover { text-decoration: underline; }

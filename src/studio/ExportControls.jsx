@@ -17,7 +17,7 @@ export default function ExportControls({ targetRef, name }) {
       if (format === 'print') await printInfobox(targetRef.current, widthMm)
       else await exportInfobox(targetRef.current, name, format, widthMm)
     } catch (error) {
-      setMessage(error.message || 'Esportazione non riuscita.')
+      setMessage(error.message || 'Export failed.')
     } finally {
       setBusy(false)
     }
@@ -27,17 +27,17 @@ export default function ExportControls({ targetRef, name }) {
     <div className="export-controls">
       <div className="export-actions">
         <button className="export-primary" type="button" disabled={busy || !validWidth} onClick={() => run('pdf')}>
-          {busy ? 'Esportazione…' : 'Scarica PDF'}
+          {busy ? 'Exporting…' : 'Download PDF'}
         </button>
         <details className="export-options">
-          <summary aria-label="Opzioni di esportazione" title="Opzioni di esportazione">▾</summary>
+          <summary aria-label="Export options" title="Export options">▾</summary>
           <div className="export-menu">
-            <label htmlFor="export-width">Larghezza PDF (mm)</label>
+            <label htmlFor="export-width">PDF width (mm)</label>
             <input id="export-width" type="number" min="25" max="300" step="0.5" value={width}
               aria-invalid={!validWidth} onChange={(event) => setWidth(event.target.value)} />
-            {!validWidth && <small>Inserisci un valore da 25 a 300 mm.</small>}
-            <button type="button" disabled={busy} onClick={() => run('jpg')}>Scarica JPEG</button>
-            <button type="button" disabled={busy || !validWidth} onClick={() => run('print')}>Stampa dal browser</button>
+            {!validWidth && <small>Enter a width between 25 and 300 mm.</small>}
+            <button type="button" disabled={busy} onClick={() => run('jpg')}>Download JPEG</button>
+            <button type="button" disabled={busy || !validWidth} onClick={() => run('print')}>Print from browser</button>
           </div>
         </details>
       </div>

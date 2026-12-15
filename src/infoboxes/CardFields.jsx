@@ -17,9 +17,9 @@ export function reordered(items, index, offset) {
 export function MoveControls({ title, move, remove, first, last }) {
   return (
     <div className="card-move-buttons">
-      <button type="button" disabled={first} title="Sposta su" aria-label={`Sposta su: ${title}`} onClick={() => move(-1)}>↑</button>
-      <button type="button" disabled={last} title="Sposta giù" aria-label={`Sposta giù: ${title}`} onClick={() => move(1)}>↓</button>
-      <button type="button" title="Rimuovi" aria-label={`Rimuovi: ${title}`} onClick={remove}>×</button>
+      <button type="button" disabled={first} title="Move up" aria-label={`Move up: ${title}`} onClick={() => move(-1)}>↑</button>
+      <button type="button" disabled={last} title="Move down" aria-label={`Move down: ${title}`} onClick={() => move(1)}>↓</button>
+      <button type="button" title="Remove" aria-label={`Remove: ${title}`} onClick={remove}>×</button>
     </div>
   )
 }
@@ -37,29 +37,36 @@ function TextInput({ label, value, onChange, type = 'text', multiline = false })
 
 function ImageFields({ value, onChange }) {
   const fileInput = useRef(null)
-  const patch = (data) => onChange({ ...value, ...data })
+  const fileReader = useRef(null)
+  const patch = (data) => onChange((current) => ({ ...current, ...data }))
+  const setSource = (src) => {
+    fileReader.current?.abort()
+    patch({ src })
+  }
   return (
     <div className="card-media">
       <div className="card-add-line">
-        <TextInput label="URL dell’immagine" value={value.src?.startsWith('data:') ? '' : value.src} onChange={(src) => patch({ src })} />
-        <input ref={fileInput} className="studio-sr-only" type="file" accept="image/*" aria-label="Carica immagine" tabIndex={-1}
+        <TextInput label="Image URL" value={value.src?.startsWith('data:') ? '' : value.src} onChange={setSource} />
+        <input ref={fileInput} className="studio-sr-only" type="file" accept="image/*" aria-label="Upload image" tabIndex={-1}
           onChange={(event) => {
             const file = event.target.files[0]
             if (!file?.type.startsWith('image/')) return
+            fileReader.current?.abort()
             const reader = new FileReader()
+            fileReader.current = reader
             reader.onload = () => patch({ src: reader.result })
             reader.readAsDataURL(file)
             event.target.value = ''
           }} />
-        <button type="button" className="st-btn st-btn--secondary" onClick={() => fileInput.current.click()}>Carica</button>
-        {value.src && <button type="button" className="st-btn st-btn--secondary" onClick={() => patch({ src: '' })}>Rimuovi immagine</button>}
+        <button type="button" className="st-btn st-btn--secondary" onClick={() => fileInput.current.click()}>Upload</button>
+        {value.src && <button type="button" className="st-btn st-btn--secondary" onClick={() => setSource('')}>Remove image</button>}
       </div>
-      <TextInput label="Testo alternativo" value={value.alt} onChange={(alt) => patch({ alt })} />
+      <TextInput label="Alt text" value={value.alt} onChange={(alt) => patch({ alt })} />
       <label className="card-check">
         <input type="checkbox" checked={Boolean(value.showCaption)} onChange={(event) => patch({ showCaption: event.target.checked })} />
-        Mostra didascalia
+        Show caption
       </label>
-      {value.showCaption && <TextInput label="Didascalia" value={value.caption} onChange={(caption) => patch({ caption })} multiline />}
+      {value.showCaption && <TextInput label="Caption" value={value.caption} onChange={(caption) => patch({ caption })} multiline />}
     </div>
   )
 }
@@ -69,26 +76,26 @@ function ListFields({ value, onChange, hierarchical }) {
     <div className="card-list-editor">
       {value.map((item, index) => (
         <div key={item.id} className="card-list-line">
-          <TextInput label={`Voce ${index + 1}`} value={item.text}
+          <TextInput label={`Item ${index + 1}`} value={item.text}
             onChange={(text) => onChange(updateItem(value, item.id, { text }))} />
           {hierarchical && <label className="st-field">
-            <span className="st-label">Livello</span>
+            <span className="st-label">Level</span>
             <select className="st-input" value={item.level} onChange={(event) => onChange(updateItem(value, item.id, { level: Number(event.target.value) }))}>
               <option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option>
             </select>
           </label>}
-          <MoveControls title={`Voce ${index + 1}`} first={index === 0} last={index === value.length - 1}
+          <MoveControls title={`Item ${index + 1}`} first={index === 0} last={index === value.length - 1}
             move={(offset) => onChange(reordered(value, index, offset))}
             remove={() => onChange(value.filter((current) => current.id !== item.id))} />
         </div>
       ))}
       <button type="button" className="st-btn st-btn--secondary"
-        onClick={() => onChange([...value, { id: createId(), text: '', level: 0 }])}>Aggiungi voce</button>
+        onClick={() => onChange([...value, { id: createId(), text: '', level: 0 }])}>Add item</button>
     </div>
   )
 }
 
-export default function CardFields({ kind, value, onChange, label = 'Contenuto' }) {
+export default function CardFields({ kind, value, onChange, label = 'Content' }) {
   const patch = (data) => onChange({ ...value, ...data })
   switch (kind) {
     case 'divider':
@@ -98,8 +105,8 @@ export default function CardFields({ kind, value, onChange, label = 'Contenuto' 
     case 'link':
       return (
         <div className="st-field-grid">
-          <TextInput label="Testo del collegamento" value={value.text} onChange={(text) => patch({ text })} />
-          <TextInput label="URL del collegamento" value={value.url} onChange={(url) => patch({ url })} type="url" />
+          <TextInput label="Link text" value={value.text} onChange={(text) => patch({ text })} />
+          <TextInput label="Link URL" value={value.url} onChange={(url) => patch({ url })} type="url" />
         </div>
       )
     case 'list': case 'tree':
@@ -107,9 +114,9 @@ export default function CardFields({ kind, value, onChange, label = 'Contenuto' 
     case 'navigation': case 'beforeAfter':
       return (
         <div className="st-field-grid">
-          <TextInput label={kind === 'navigation' ? 'Elezione precedente' : 'Prima dell’elezione'} value={value.before} onChange={(before) => patch({ before })} />
-          {kind === 'navigation' && <TextInput label="Elezione corrente" value={value.current} onChange={(current) => patch({ current })} />}
-          <TextInput label={kind === 'navigation' ? 'Elezione successiva' : 'Dopo l’elezione'} value={value.after} onChange={(after) => patch({ after })} />
+          <TextInput label={kind === 'navigation' ? 'Previous election' : 'Before the election'} value={value.before} onChange={(before) => patch({ before })} />
+          {kind === 'navigation' && <TextInput label="Current election" value={value.current} onChange={(current) => patch({ current })} />}
+          <TextInput label={kind === 'navigation' ? 'Next election' : 'After the election'} value={value.after} onChange={(after) => patch({ after })} />
         </div>
       )
     case 'date': case 'color':

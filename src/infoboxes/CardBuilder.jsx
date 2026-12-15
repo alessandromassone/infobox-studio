@@ -1,4 +1,7 @@
 import { useId, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import ProjectActions from '../studio/ProjectActions.jsx'
+import { ProjectLoading } from '../studio/Projects.jsx'
 import Workspace from '../studio/Workspace.jsx'
 import useDraft from '../studio/useDraft.js'
 import CardFields, { MoveControls, reordered } from './CardFields.jsx'
@@ -17,14 +20,14 @@ function Palette({ kind, onAdd, onTemplate }) {
   return (
     <div className="card-palette">
       <details open>
-        <summary>Modelli</summary>
+        <summary>Templates</summary>
         <div className="card-options">
           {templates.map(({ title, make }) => <button key={title} type="button" className="st-btn st-btn--secondary"
             onClick={() => onTemplate(make())}>+ {title}</button>)}
         </div>
       </details>
       <details open>
-        <summary>Aggiungi campi</summary>
+        <summary>Add fields</summary>
         <div className="card-options">
           {[...types, 'group'].map((type) => <button key={type} type="button" className="st-btn st-btn--secondary"
             draggable onDragStart={(event) => {
@@ -46,7 +49,7 @@ function FieldSelect({ label, types, onSelect }) {
       <select id={id} className="st-input" value="" onChange={(event) => {
         if (event.target.value) onSelect(event.target.value)
       }}>
-        <option value="">Scegli un tipo di campo</option>
+        <option value="">Choose a field type</option>
         {types.map((kind) => <option key={kind} value={kind}>{labels[kind]}</option>)}
       </select>
     </label>
@@ -76,7 +79,11 @@ function ElectionEditor({ block, update }) {
   const activeIndex = columns.indexOf(activeColumn)
   const types = ['text', 'date', 'link', 'image', 'thumb', 'inline', 'color', 'full', 'divider']
   const addRow = (kind) => update({ rows: [...rows, makeRow(kind, columns)] })
-  const editRow = (id, patch) => update({ rows: rows.map((row) => row.id === id ? { ...row, ...patch } : row) })
+  const editRow = (id, patch) => update((current) => ({
+    rows: current.rows.map((row) => row.id === id
+      ? { ...row, ...(typeof patch === 'function' ? patch(row, current.columns) : patch) }
+      : row),
+  }))
   const addColumn = () => {
     const column = makeColumn()
     update({
@@ -111,24 +118,24 @@ function ElectionEditor({ block, update }) {
     <div className="card-election-editor" {...dropHandlers(types, addRow)}>
       <div className="card-column-controls">
         <label className="st-field">
-          <span className="st-label">Colonna da modificare</span>
+          <span className="st-label">Column to edit</span>
           <select className="st-input" value={active} onChange={(event) => setSelected(event.target.value)}>
-            {columns.map(({ id }, index) => <option key={id} value={id}>Colonna {index + 1} di {columns.length}</option>)}
+            {columns.map(({ id }, index) => <option key={id} value={id}>Column {index + 1} of {columns.length}</option>)}
           </select>
         </label>
-        <button type="button" className="st-btn st-btn--secondary" disabled={columns.length >= 12} onClick={addColumn}>Aggiungi colonna</button>
-        <button type="button" className="st-btn st-btn--secondary" disabled={columns.length < 2} onClick={removeColumn}>Rimuovi colonna</button>
+        <button type="button" className="st-btn st-btn--secondary" disabled={columns.length >= 12} onClick={addColumn}>Add column</button>
+        <button type="button" className="st-btn st-btn--secondary" disabled={columns.length < 2} onClick={removeColumn}>Remove column</button>
       </div>
-      <FieldSelect label="Aggiungi riga" types={types} onSelect={addRow} />
+      <FieldSelect label="Add row" types={types} onSelect={addRow} />
       {rows.map((row, index) => {
         const value = row.mode === 'wide' ? row.wideValue : row.cells[active] ?? initialValue(row.kind)
         return (
           <details className="card-electoral-row" key={row.id}>
-            <summary>{row.label || labels[row.kind]}{row.mode === 'wide' && <small>Tutta larghezza</small>}</summary>
+            <summary>{row.label || labels[row.kind]}{row.mode === 'wide' && <small>Full width</small>}</summary>
             <div className="card-electoral-row-body">
               <div className="card-block-heading">
                 <label className="st-field">
-                  <span className="st-label">Etichetta riga</span>
+                  <span className="st-label">Row label</span>
                   <input className="st-input" value={row.label} onChange={(event) => editRow(row.id, { label: event.target.value })} />
                 </label>
                 <MoveControls title={row.label} first={!index} last={index === rows.length - 1}
@@ -136,14 +143,23 @@ function ElectionEditor({ block, update }) {
                   remove={() => update({ rows: rows.filter(({ id }) => id !== row.id) })} />
               </div>
               <CardFields kind={row.kind} value={value}
-                onChange={(next) => editRow(row.id, row.mode === 'wide' ? { wideValue: next } : { cells: { ...row.cells, [active]: next } })} />
+                onChange={(next) => editRow(row.id, (current, columns) => {
+                  if (row.mode !== current.mode) return {}
+                  if (row.mode === 'wide') {
+                    return { wideValue: typeof next === 'function' ? next(current.wideValue) : next }
+                  }
+                  if (!columns.some(({ id }) => id === active)) return {}
+                  const previous = current.cells[active] ?? initialValue(current.kind)
+                  const value = typeof next === 'function' ? next(previous) : next
+                  return { cells: { ...current.cells, [active]: value } }
+                })} />
               <div className="card-options">
                 <button type="button" className="st-btn st-btn--secondary" onClick={() => changeRowMode(row)}>
-                  {row.mode === 'wide' ? 'Distribuisci nelle colonne' : 'Mostra a tutta larghezza'}
+                  {row.mode === 'wide' ? 'Split across columns' : 'Show at full width'}
                 </button>
                 {row.mode !== 'wide' && columns.length > 1 && <button type="button" className="st-btn st-btn--secondary"
                   onClick={() => editRow(row.id, { cells: Object.fromEntries(columns.map(({ id }) => [id, value])) })}>
-                  Copia il valore nelle altre colonne
+                  Copy value to the other columns
                 </button>}
               </div>
             </div>
@@ -158,7 +174,9 @@ function BlockList({ blocks, setBlocks, types }) {
   return (
     <div className="card-block-list">
       {blocks.map((block, index) => {
-        const update = (patch) => setBlocks(blocks.map((current) => current.id === block.id ? { ...current, ...patch } : current))
+        const update = (patch) => setBlocks((currentBlocks) => currentBlocks.map((current) => current.id === block.id
+          ? { ...current, ...(typeof patch === 'function' ? patch(current) : patch) }
+          : current))
         const children = block.kind === 'group'
         return (
           <details className="card-edit-block" key={block.id} open={index === 0 || !children}>
@@ -166,21 +184,21 @@ function BlockList({ blocks, setBlocks, types }) {
             <div className="card-block-body">
               <div className="card-block-heading">
                 <label className="st-field">
-                  <span className="st-label">Etichetta</span>
+                  <span className="st-label">Label</span>
                   <input className="st-input" value={block.label} onChange={(event) => update({ label: event.target.value })} />
                 </label>
-                <MoveControls title={block.label} move={(offset) => setBlocks(reordered(blocks, index, offset))}
-                  remove={() => setBlocks(blocks.filter(({ id }) => id !== block.id))}
+                <MoveControls title={block.label} move={(offset) => setBlocks((current) => reordered(current, current.findIndex(({ id }) => id === block.id), offset))}
+                  remove={() => setBlocks((current) => current.filter(({ id }) => id !== block.id))}
                   first={index === 0} last={index === blocks.length - 1} />
               </div>
               {children && <div {...dropHandlers(types, (kind) => update({ children: [...block.children, makeBlock(kind)] }))}>
-                <FieldSelect label="Aggiungi al gruppo" types={types}
+                <FieldSelect label="Add to group" types={types}
                   onSelect={(kind) => update({ children: [...block.children, makeBlock(kind)] })} />
-                <BlockList blocks={block.children} setBlocks={(children) => update({ children })} types={types} />
+                <BlockList blocks={block.children} setBlocks={(next) => update((current) => ({ children: next(current.children) }))} types={types} />
               </div>}
               {block.kind === 'election' && <ElectionEditor block={block} update={update} />}
               {!children && block.kind !== 'election' && <CardFields kind={block.kind} value={block.value}
-                onChange={(value) => update({ value })} />}
+                onChange={(value) => update((current) => ({ value: typeof value === 'function' ? value(current.value) : value }))} />}
             </div>
           </details>
         )
@@ -190,36 +208,43 @@ function BlockList({ blocks, setBlocks, types }) {
 }
 
 export default function CardBuilder({ kind }) {
-  const [draft, setDraft] = useDraft(`card-${kind}`, () => starter(kind))
-  const title = kind === 'biography' ? 'Biografia' : 'Elezione'
+  const { projectId } = useParams()
+  const [draft, setDraft, persistence] = useDraft(`card-${kind}`, () => starter(kind), { projectId, kind })
+  if (!draft) return <ProjectLoading error={persistence.error} />
+  const title = kind === 'biography' ? 'Biography' : 'Election'
   const types = kind === 'biography' ? standardTypes : electionTypes
   const append = (block) => setDraft((current) => ({ ...current, blocks: [...current.blocks, block] }))
   const editor = (
     <div className="card-editor">
       <div className="card-title-row">
         <label className="st-field">
-          <span className="st-label">Titolo della scheda</span>
-          <input className="st-input" value={draft.title} placeholder="Inserisci il titolo"
-            onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
+          <span className="st-label">Infobox title</span>
+          <input className="st-input" value={draft.title} placeholder="Enter a title"
+            onChange={(event) => {
+              const title = event.target.value
+              setDraft((current) => ({ ...current, title }))
+            }} />
         </label>
         {(draft.title || draft.blocks.length > 0) && (
           <button type="button" className="st-btn st-btn--secondary" onClick={() => {
-            if (window.confirm('Vuoi svuotare questa scheda?')) setDraft({ title: '', blocks: [] })
-          }}>Svuota scheda</button>
+            if (window.confirm('Clear this infobox?')) setDraft({ title: '', blocks: [] })
+          }}>Clear infobox</button>
         )}
       </div>
       <Palette kind={kind} onAdd={(type) => append(makeBlock(type))} onTemplate={append} />
       <details className="card-format">
-        <summary>Formattazione del testo</summary>
-        <p><code>*collegamento*</code>, <code>{"'''grassetto'''"}</code>, <code>{"''corsivo''"}</code>, <code>{'^{apice}'}</code>,
-          {' '}<code>{'{{increase}}'}</code>, <code>{'{{decrease}}'}</code>, <code>{'{{color | #244c85 | testo}}'}</code> e <code>--</code>.</p>
+        <summary>Text formatting</summary>
+        <p><code>*link*</code>, <code>{"'''bold'''"}</code>, <code>{"''italic''"}</code>, <code>{'^{superscript}'}</code>,
+          {' '}<code>{'{{increase}}'}</code>, <code>{'{{decrease}}'}</code>, <code>{'{{color | #244c85 | text}}'}</code> and <code>--</code>.</p>
       </details>
-      <section aria-label="Campi della scheda" className="card-drop-zone"
+      <section aria-label="Infobox fields" className="card-drop-zone"
         {...dropHandlers([...types, 'group', ...(kind === 'election' ? ['election'] : [])], (type) => append(makeBlock(type)))}>
-        {!draft.blocks.length && <p className="card-empty-state">Scegli un modello o aggiungi un campo.</p>}
-        <BlockList blocks={draft.blocks} setBlocks={(blocks) => setDraft({ ...draft, blocks })} types={types} />
+        {!draft.blocks.length && <p className="card-empty-state">Choose a template or add a field.</p>}
+        <BlockList blocks={draft.blocks} setBlocks={(update) => setDraft((current) => ({ ...current, blocks: update(current.blocks) }))} types={types} />
       </section>
     </div>
   )
-  return <Workspace title={title} exportName={draft.title || title} editor={editor} preview={<CardPreview draft={draft} kind={kind} />} />
+  return <Workspace title={title} exportName={draft.title || title} editor={editor}
+    projectActions={<ProjectActions kind={kind} document={draft} draft={persistence} />}
+    preview={<CardPreview draft={draft} kind={kind} />} />
 }

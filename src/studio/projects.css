@@ -1,0 +1,69 @@
+.project-library {
+  max-width: 62rem;
+  margin: clamp(1.25rem, 5vw, 4rem) auto;
+  padding: clamp(1rem, 4vw, 2rem);
+}
+
+.project-library h1,
+.project-library h2 {
+  margin: 0 0 .6rem;
+}
+
+.project-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+
+.project-buttons a {
+  text-decoration: none;
+}
+
+.project-cloud,
+.project-list {
+  border-top: 1px solid var(--border, #dce1e8);
+  margin: 1.5rem 0 0;
+  padding: 1.25rem 0 0;
+}
+
+.project-list {
+  list-style: none;
+}
+
+.project-list li {
+  display: grid;
+  gap: .25rem;
+  padding: .75rem 0;
+}
+
+.project-list li + li {
+  border-top: 1px solid var(--border, #dce1e8);
+}
+
+.project-list a {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.project-list span,
+.project-status {
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+
+.project-status {
+  margin: .25rem 0 0;
+}
+
+.project-status:empty {
+  display: none;
+}
+
+.project-save-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: .5rem;
+}

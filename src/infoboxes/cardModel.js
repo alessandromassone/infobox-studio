@@ -1,11 +1,11 @@
 import createId from './helpers/createId.js'
 
 export const labels = {
-  text: 'Testo con etichetta', full: 'Testo a tutta larghezza', band: 'Titolo di sezione',
-  date: 'Data', link: 'Collegamento', image: 'Immagine', thumb: 'Miniatura', inline: 'Immagine in cella',
-  list: 'Elenco', tree: 'Elenco gerarchico', group: 'Gruppo',
-  color: 'Colore', divider: 'Separatore', navigation: 'Navigazione elezioni',
-  beforeAfter: 'Prima e dopo', election: 'Tabella elettorale',
+  text: 'Labelled text', full: 'Full-width text', band: 'Section heading',
+  date: 'Date', link: 'Link', image: 'Image', thumb: 'Thumbnail', inline: 'Inline image',
+  list: 'List', tree: 'Nested list', group: 'Group',
+  color: 'Colour', divider: 'Divider', navigation: 'Election navigation',
+  beforeAfter: 'Before and after', election: 'Election table',
 }
 
 export const standardTypes = ['text', 'full', 'date', 'link', 'image', 'list', 'tree', 'band']
@@ -52,11 +52,11 @@ function biographyExample() {
   return {
     title: 'Ada Lovelace',
     blocks: [
-      image('Ritratto', '/presets/ada.jpg', 'Ritratto di Ada Lovelace, Alfred Edward Chalon'),
-      field('Nascita', '10 dicembre 1815, Londra'),
-      field('Morte', '27 novembre 1852, Londra'),
-      field('Attività', 'Matematica e scrittrice'),
-      field('Nota per', 'Appunti sulla macchina analitica'),
+      image('Portrait', '/presets/ada.jpg', 'Portrait of Ada Lovelace by Alfred Edward Chalon'),
+      field('Born', '10 December 1815, London'),
+      field('Died', '27 November 1852, London'),
+      field('Occupation', 'Mathematician and writer'),
+      field('Known for', 'Notes on the Analytical Engine'),
     ],
   }
 }
@@ -64,61 +64,61 @@ function biographyExample() {
 function electionExample(parliamentary = false) {
   const columns = [makeColumn(), makeColumn()]
   const rows = parliamentary ? [
-    makeRow('text', columns, 'Lista', ["'''Lista civica Aurora'''", 'Unione per la città']),
+    makeRow('text', columns, 'Party list', ["'''Aurora Civic List'''", 'Union for the City']),
     makeRow('color', columns, '', ['#1b4d7e', '#873731']),
-    makeRow('text', columns, 'Voti', ['18.340', '16.285']),
-    makeRow('text', columns, 'Percentuale', ['52,97%', '47,03%']),
-    makeRow('text', columns, 'Seggi', ['13', '11']),
+    makeRow('text', columns, 'Votes', ['18,340', '16,285']),
+    makeRow('text', columns, 'Percentage', ['52.97%', '47.03%']),
+    makeRow('text', columns, 'Seats', ['13', '11']),
   ] : [
     makeRow('image', columns, '', [
       { src: '/presets/obama.jpg', alt: 'Barack Obama' },
       { src: '/presets/mccain.jpg', alt: 'John McCain' },
     ]),
     makeRow('color', columns, '', ['#365ba7', '#b3293b']),
-    makeRow('text', columns, 'Candidato', ["'''Barack Obama'''", 'John McCain']),
-    makeRow('text', columns, 'Partito', ['Democratico', 'Repubblicano']),
-    makeRow('text', columns, 'Vicepresidente', ['Joe Biden', 'Sarah Palin']),
-    makeRow('text', columns, 'Grandi elettori', ['365', '173']),
-    makeRow('text', columns, 'Voto popolare', ['69.498.516', '59.948.323']),
-    makeRow('text', columns, 'Percentuale', ['52,9%', '45,7%']),
+    makeRow('text', columns, 'Nominee', ["'''Barack Obama'''", 'John McCain']),
+    makeRow('text', columns, 'Party', ['Democratic', 'Republican']),
+    makeRow('text', columns, 'Running mate', ['Joe Biden', 'Sarah Palin']),
+    makeRow('text', columns, 'Electoral vote', ['365', '173']),
+    makeRow('text', columns, 'Popular vote', ['69,498,516', '59,948,323']),
+    makeRow('text', columns, 'Percentage', ['52.9%', '45.7%']),
   ]
-  return makeBlock('election', { label: 'Risultati', columns, rows })
+  return makeBlock('election', { label: 'Results', columns, rows })
 }
 
 export const biographyTemplates = [
-  { title: 'Dati biografici', make: () => group('Dati biografici', [
-    band('Dati biografici'), field('Nascita', ''), field('Nazionalità', ''), field('Formazione', ''), field('Attività', ''),
+  { title: 'Biographical details', make: () => group('Biographical details', [
+    band('Biographical details'), field('Born', ''), field('Nationality', ''), field('Education', ''), field('Occupation', ''),
   ]) },
-  { title: 'Carica politica', make: () => group('Carica politica', [
-    band('Carica politica'), field('Mandato', ''), field('Predecessore', ''), field('Successore', ''), field('Partito', ''),
+  { title: 'Political office', make: () => group('Political office', [
+    band('Political office'), field('In office', ''), field('Preceded by', ''), field('Succeeded by', ''), field('Party', ''),
   ]) },
-  { title: 'Servizio militare', make: () => group('Servizio militare', [
-    band('Servizio militare'), field('Corpo', ''), field('Periodo di servizio', ''), field('Grado', ''), field('Conflitti', ''),
+  { title: 'Military service', make: () => group('Military service', [
+    band('Military service'), field('Branch', ''), field('Years of service', ''), field('Rank', ''), field('Battles and wars', ''),
   ]) },
 ]
 
-const electionHeader = () => group('Intestazione', [
-  image('Bandiera', '/presets/us.svg', '', 'thumb'),
-  field('Elezione precedente e successiva', { before: '2004', current: '4 novembre 2008', after: '2012' }, 'navigation'),
+const electionHeader = () => group('Header', [
+  image('Flag', '/presets/us.svg', '', 'thumb'),
+  field('Previous and next election', { before: '2004', current: '4 November 2008', after: '2012' }, 'navigation'),
 ])
 
-const electionFooter = () => group('Mappa ed esito', [
+const electionFooter = () => group('Map and outcome', [
   makeBlock('divider'),
-  image('Mappa dei risultati', '/presets/electoral-college-2008.svg', 'Risultati per Stato. Carta di Gage.'),
-  field('Presidente prima e dopo', { before: 'George W. Bush', after: 'Barack Obama' }, 'beforeAfter'),
+  image('Results map', '/presets/electoral-college-2008.svg', 'Results by state. Map by Gage.'),
+  field('President before and after', { before: 'George W. Bush', after: 'Barack Obama' }, 'beforeAfter'),
 ])
 
 export const electionTemplates = [
-  { title: 'Intestazione con navigazione', make: electionHeader },
-  { title: 'Elezioni presidenziali', make: () => electionExample() },
-  { title: 'Elezioni parlamentari', make: () => electionExample(true) },
-  { title: 'Mappa ed esito elettorale', make: electionFooter },
+  { title: 'Header with navigation', make: electionHeader },
+  { title: 'Presidential election', make: () => electionExample() },
+  { title: 'Parliamentary election', make: () => electionExample(true) },
+  { title: 'Map and election outcome', make: electionFooter },
 ]
 
 export function starter(kind) {
   if (kind === 'biography') return biographyExample()
   return {
-    title: 'Elezioni presidenziali negli Stati Uniti del 2008',
+    title: '2008 United States presidential election',
     blocks: [electionHeader(), electionExample(), electionFooter()],
   }
 }

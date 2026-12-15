@@ -1,28 +1,85 @@
 import createId from '../helpers/createId.js'
 export const detailSections = [
-  { key: 'date', label: 'Data' },
-  { key: 'place', label: 'Luogo' },
-  { key: 'result', label: 'Esito' },
-  { key: 'territorial', label: 'Modifiche territoriali' },
-  { key: 'civilian', label: 'Vittime civili' },
+  { key: 'date', label: 'Date' },
+  { key: 'place', label: 'Location' },
+  { key: 'result', label: 'Result' },
+  { key: 'territorial', label: 'Territorial changes' },
+  { key: 'civilian', label: 'Civilian casualties' },
 ]
 
 export const sideSections = [
-  { key: 'belligerents', label: 'Schieramenti' },
-  { key: 'commanders', label: 'Comandanti' },
-  { key: 'units', label: 'Unità coinvolte' },
-  { key: 'strength', label: 'Forze in campo' },
-  { key: 'losses', label: 'Perdite' },
+  { key: 'belligerents', label: 'Belligerents' },
+  { key: 'commanders', label: 'Commanders and leaders' },
+  { key: 'units', label: 'Units involved' },
+  { key: 'strength', label: 'Strength' },
+  { key: 'losses', label: 'Casualties and losses' },
 ]
 
+export const supportSections = [
+  { key: 'combatSupport', label: 'Combat support' },
+  { key: 'nonCombatSupport', label: 'Non-combat support' },
+]
+
+const LEGACY_DEFAULT_HEADINGS = {
+  date: 'Data',
+  place: 'Luogo',
+  result: 'Esito',
+  territorial: 'Modifiche territoriali',
+  civilian: 'Vittime civili',
+  belligerents: 'Schieramenti',
+  commanders: 'Comandanti',
+  units: 'Unità coinvolte',
+  strength: 'Forze in campo',
+  losses: 'Perdite',
+  combatSupport: 'Sostegno in combattimento',
+  nonCombatSupport: 'Sostegno non in combattimento',
+}
+
+export const defaultBattleHeadings = Object.fromEntries(
+  [...detailSections, ...sideSections, ...supportSections].map(({ key, label }) => [key, label])
+)
+
+export function resolveBattleHeadings(headings) {
+  const source = headings && typeof headings === 'object' ? headings : {}
+  const resolved = {}
+  for (const [key, value] of Object.entries(source)) {
+    if (
+      typeof value === 'string'
+      && Object.hasOwn(LEGACY_DEFAULT_HEADINGS, key)
+      && value === LEGACY_DEFAULT_HEADINGS[key]
+    ) {
+      resolved[key] = defaultBattleHeadings[key]
+    } else {
+      resolved[key] = value
+    }
+  }
+  return resolved
+}
+
+export const hasVisibleEntry = (entry) => Boolean(entry && (entry.text || entry.flag || entry.indent === 3))
+
+export function isUniformFlagsEnabled(battle) {
+  if (typeof battle?.uniformFlags === 'boolean') return battle.uniformFlags
+  const detailItems = Object.values(battle?.details || {}).flat()
+  const sideItems = (battle?.sides || []).flatMap((side) => Object.values(side || {}).flat())
+  const extraItems = [
+    ...(Array.isArray(battle?.lossesSummary) ? battle.lossesSummary : []),
+    ...(Array.isArray(battle?.lossesTotal) ? battle.lossesTotal : []),
+  ]
+  const hasCustomHeight = [...detailItems, ...sideItems, ...extraItems].some(
+    (entry) => entry?.flag && entry.flagHeight != null && Number(entry.flagHeight) !== 14
+  )
+  return !hasCustomHeight
+}
+
 export const leaderStatuses = [
-  { id: '', label: 'Nessuno', mark: '' },
-  { id: 'pow', label: 'Prigioniero di guerra', mark: '(PG)' },
-  { id: 'executed', label: 'Giustiziato', mark: '(giu.)' },
-  { id: 'dow', label: 'Morto per le ferite', mark: '(MF)' },
-  { id: 'mia', label: 'Disperso in azione', mark: '(DA)' },
-  { id: 'kia', label: 'Caduto in battaglia', mark: '†' },
-  { id: 'surrendered', label: 'Arreso', mark: '(arr.)' },
+  { id: '', label: 'None', mark: '' },
+  { id: 'pow', label: 'Prisoner of war', mark: '(POW)' },
+  { id: 'executed', label: 'Executed', mark: '(exec.)' },
+  { id: 'dow', label: 'Died of wounds', mark: '(DOW)' },
+  { id: 'mia', label: 'Missing in action', mark: '(MIA)' },
+  { id: 'kia', label: 'Killed in action', mark: '†' },
+  { id: 'surrendered', label: 'Surrendered', mark: '(surr.)' },
 ]
 
 export const createEntry = (text = '', attributes = {}) => ({
@@ -45,106 +102,106 @@ const mapSections = (sections, values, map) => Object.fromEntries(
 
 const exampleBattles = {
   okinawa: {
-    title: 'Battaglia di Okinawa',
-    subtitle: 'Teatro del Pacifico della seconda guerra mondiale',
+    title: 'Battle of Okinawa',
+    subtitle: 'Pacific theater of World War II',
     image: asset('okinawa.jpg'),
-    caption: 'Un marine statunitense sulla cresta di Wana, 18 maggio 1945.',
+    caption: 'A U.S. Marine on Wana Ridge, 18 May 1945.',
     details: {
-      date: ['1 aprile – 22 giugno 1945'], place: ['Okinawa, isole Ryūkyū, Giappone'], result: ['Vittoria alleata'],
-      civilian: ['Decine di migliaia di civili di Okinawa persero la vita.'],
+      date: ['1 April – 22 June 1945'], place: ['Okinawa, Ryukyu Islands, Japan'], result: ['Allied victory'],
+      civilian: ['Tens of thousands of Okinawan civilians were killed.'],
     },
     units: true,
     civilian: true,
-    map: { visible: true, src: asset('japan.svg'), caption: 'Okinawa nell’arcipelago giapponese. <a href="https://commons.wikimedia.org/wiki/File:Japan_location_map_with_side_map_of_the_Ryukyu_Islands.svg">Maximilian Dörrbecker</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.', marker: true, x: 82, y: 84 },
+    map: { visible: true, src: asset('japan.svg'), caption: 'Okinawa in the Japanese archipelago. <a href="https://commons.wikimedia.org/wiki/File:Japan_location_map_with_side_map_of_the_Ryukyu_Islands.svg">Maximilian Dörrbecker</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.', marker: true, x: 82, y: 84 },
     sides: [
       {
-        belligerents: [flag('Stati Uniti', 'us-1912.svg'), flag('Regno Unito', 'uk.svg', { indent: 1 })],
+        belligerents: [flag('United States', 'us-1912.svg'), flag('United Kingdom', 'uk.svg', { indent: 1 })],
         commanders: [['Simon B. Buckner Jr.', { status: 'kia' }], 'Chester W. Nimitz'],
-        units: [['10ª Armata', { format: 'bold' }], ['III Corpo anfibio', { indent: 1 }], 'Quinta Flotta'],
-        strength: ['10ª Armata e forze navali alleate'],
-        losses: ['Oltre 12.000 morti o dispersi'],
+        units: [['Tenth Army', { format: 'bold' }], ['III Amphibious Corps', { indent: 1 }], 'Fifth Fleet'],
+        strength: ['Tenth Army and Allied naval forces'],
+        losses: ['Over 12,000 killed or missing'],
       },
       {
-        belligerents: [flag('Impero giapponese', 'japan-empire.svg')],
+        belligerents: [flag('Empire of Japan', 'japan-empire.svg')],
         commanders: ['Mitsuru Ushijima', 'Isamu Chō'],
-        units: ['32ª Armata'],
-        strength: ['Guarnigione della 32ª Armata e forze locali'],
-        losses: ['Oltre 100.000 morti'],
+        units: ['32nd Army'],
+        strength: ['32nd Army garrison and local forces'],
+        losses: ['Over 100,000 killed'],
       },
     ],
   },
   somme: {
-    title: 'Battaglia della Somme',
-    subtitle: 'Fronte occidentale della prima guerra mondiale',
+    title: 'Battle of the Somme',
+    subtitle: 'Western Front of World War I',
     image: asset('somme.svg'),
-    caption: 'Mappa dell’offensiva della Somme, 1916. <a href="https://commons.wikimedia.org/wiki/File:Map_of_the_Battle_of_the_Somme,_1916.svg">Grandiose, U.S. Army e Giro720</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.',
-    details: { date: ['1 luglio – 18 novembre 1916'], place: ['Valle della Somme, Francia'], result: ['Esito inconcludente'] },
+    caption: 'Map of the Somme offensive, 1916. <a href="https://commons.wikimedia.org/wiki/File:Map_of_the_Battle_of_the_Somme,_1916.svg">Grandiose, U.S. Army and Giro720</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.',
+    details: { date: ['1 July – 18 November 1916'], place: ['Somme Valley, France'], result: ['Inconclusive'] },
     sides: [
       {
-        belligerents: [flag('Impero britannico', 'uk.svg'), flag('Francia', 'france.svg')],
+        belligerents: [flag('British Empire', 'uk.svg'), flag('France', 'france.svg')],
         commanders: ['Douglas Haig', 'Henry Rawlinson', 'Ferdinand Foch'],
-        strength: ['Forze britanniche e francesi'],
-        losses: ['Oltre 600.000 tra morti, feriti e dispersi'],
+        strength: ['British and French forces'],
+        losses: ['Over 600,000 killed, wounded, or missing'],
       },
       {
-        belligerents: ['Impero tedesco'],
+        belligerents: ['German Empire'],
         commanders: ['Erich von Falkenhayn', 'Fritz von Below'],
-        strength: ['Forze imperiali tedesche'],
-        losses: ['Centinaia di migliaia di morti, feriti e dispersi'],
+        strength: ['Imperial German forces'],
+        losses: ['Hundreds of thousands killed, wounded, or missing'],
       },
     ],
   },
   poltava: {
-    title: 'Battaglia di Poltava',
-    subtitle: 'Grande guerra del Nord',
+    title: 'Battle of Poltava',
+    subtitle: 'Great Northern War',
     image: asset('poltava.jpg'),
-    caption: 'La battaglia di Poltava, dipinto di Denis Martens il Giovane.',
+    caption: 'The Battle of Poltava, painting by Denis Martens the Younger.',
     details: {
-      date: ['8 luglio 1709 (calendario gregoriano)'],
-      place: ['Poltava, nell’odierna Ucraina'],
-      result: ['Vittoria russa', ['Ripiegamento di Carlo XII verso l’Impero ottomano', { indent: 1 }]],
+      date: ['8 July 1709 (Gregorian calendar)'],
+      place: ['Poltava, present-day Ukraine'],
+      result: ['Russian victory', ['Retreat of Charles XII to the Ottoman Empire', { indent: 1 }]],
     },
     sides: [
-      { belligerents: ['Svezia', 'Cosacchi di Ivan Mazepa'], commanders: ['Carlo XII', 'Carl Gustaf Rehnskiöld', 'Ivan Mazepa'], strength: ['Armata svedese e alleati cosacchi'], losses: ['Migliaia di morti e prigionieri'] },
-      { belligerents: ['Regno russo'], commanders: ['Pietro I', 'Boris Šeremetev', 'Aleksandr Menšikov'], strength: ['Armata di Pietro I'], losses: ['Circa 1.300 morti'] },
+      { belligerents: ['Sweden', 'Cossacks of Ivan Mazepa'], commanders: ['Charles XII', 'Carl Gustaf Rehnskiöld', 'Ivan Mazepa'], strength: ['Swedish army and Cossack allies'], losses: ['Thousands killed and captured'] },
+      { belligerents: ['Tsardom of Russia'], commanders: ['Peter I', 'Boris Sheremetev', 'Alexander Menshikov'], strength: ['Army of Peter I'], losses: ['Approx. 1,300 killed'] },
     ],
   },
   lutzen: {
-    title: 'Battaglia di Lützen (1813)',
-    subtitle: 'Guerra della Sesta coalizione',
+    title: 'Battle of Lützen (1813)',
+    subtitle: 'War of the Sixth Coalition',
     image: asset('lutzen.jpg'),
-    caption: 'Napoleone con le sue truppe, incisione di Andreas Fleischmann.',
-    details: { date: ['2 maggio 1813'], place: ['Presso Lützen, a sud-ovest di Lipsia'], result: ['Vittoria franco-polacca'] },
+    caption: 'Napoleon with his troops, engraving by Andreas Fleischmann.',
+    details: { date: ['2 May 1813'], place: ['Near Lützen, southwest of Leipzig'], result: ['Franco-Polish victory'] },
     sides: [
-      { belligerents: [flag('Impero francese', 'france.svg'), 'Ducato di Varsavia'], commanders: ['Napoleone I'], strength: ['Armata francese e contingenti alleati'], losses: ['Migliaia di morti e feriti'] },
-      { belligerents: ['Regno di Prussia', 'Impero russo'], commanders: ['Peter Wittgenstein', 'Gebhard von Blücher', ['Gerhard von Scharnhorst', { status: 'dow' }]], strength: ['Armata russo-prussiana'], losses: ['Migliaia di morti e feriti'] },
+      { belligerents: [flag('French Empire', 'france.svg'), 'Duchy of Warsaw'], commanders: ['Napoleon I'], strength: ['French army and allied contingents'], losses: ['Thousands killed and wounded'] },
+      { belligerents: ['Kingdom of Prussia', 'Russian Empire'], commanders: ['Peter Wittgenstein', 'Gebhard von Blücher', ['Gerhard von Scharnhorst', { status: 'dow' }]], strength: ['Russo-Prussian army'], losses: ['Thousands killed and wounded'] },
     ],
   },
   constantinople: {
-    title: 'Caduta di Costantinopoli',
-    subtitle: 'Guerre bizantino-ottomane',
+    title: 'Fall of Constantinople',
+    subtitle: 'Byzantine–Ottoman wars',
     image: asset('constantinople.jpg'),
-    caption: 'L’assedio di Costantinopoli in una miniatura del XV secolo, BnF.',
+    caption: 'The Siege of Constantinople in a 15th-century miniature, BnF.',
     details: {
-      date: ['6 aprile – 29 maggio 1453'], place: ['Costantinopoli, oggi Istanbul'],
-      result: ['Vittoria ottomana e fine dell’Impero bizantino'],
-      territorial: ['Costantinopoli passa sotto il controllo ottomano.'],
+      date: ['6 April – 29 May 1453'], place: ['Constantinople, present-day Istanbul'],
+      result: ['Ottoman victory and end of the Byzantine Empire'],
+      territorial: ['Constantinople comes under Ottoman control.'],
     },
     territory: true,
     sides: [
-      { belligerents: ['Impero ottomano'], commanders: ['Maometto II', 'Zagan Pascià'], strength: ['Esercito e flotta ottomani'], losses: ['Stime incerte'] },
-      { belligerents: [flag('Impero bizantino', 'byzantine.svg'), 'Repubblica di Genova', 'Repubblica di Venezia'], commanders: [['Costantino XI Paleologo', { status: 'kia' }], ['Giovanni Giustiniani Longo', { status: 'dow' }]], strength: ['Guarnigione bizantina e volontari alleati'], losses: ['Stime incerte'] },
+      { belligerents: ['Ottoman Empire'], commanders: ['Mehmed II', 'Zagan Pasha'], strength: ['Ottoman army and navy'], losses: ['Uncertain estimates'] },
+      { belligerents: [flag('Byzantine Empire', 'byzantine.svg'), 'Republic of Genoa', 'Republic of Venice'], commanders: [['Constantine XI Palaiologos', { status: 'kia' }], ['Giovanni Giustiniani Longo', { status: 'dow' }]], strength: ['Byzantine garrison and allied volunteers'], losses: ['Uncertain estimates'] },
     ],
   },
   'lutzen-1632': {
-    title: 'Battaglia di Lützen (1632)',
-    subtitle: 'Guerra dei Trent’anni',
+    title: 'Battle of Lützen (1632)',
+    subtitle: 'Thirty Years’ War',
     image: asset('lutzen-1632.jpg'),
-    caption: 'La morte di Gustavo II Adolfo, dipinto di Carl Wahlbom.',
-    details: { date: ['16 novembre 1632 (calendario gregoriano)'], place: ['Presso Lützen, in Sassonia'], result: ['Vittoria protestante'] },
+    caption: 'The Death of Gustavus Adolphus, painting by Carl Wahlbom.',
+    details: { date: ['16 November 1632 (Gregorian calendar)'], place: ['Near Lützen, Saxony'], result: ['Protestant victory'] },
     sides: [
-      { belligerents: ['Regno di Svezia'], commanders: [['Gustavo II Adolfo', { status: 'kia' }], 'Bernardo di Sassonia-Weimar'], strength: ['Armata svedese e alleati protestanti'], losses: ['Migliaia di morti e feriti'] },
-      { belligerents: ['Sacro Romano Impero'], commanders: ['Albrecht von Wallenstein', ['Gottfried Heinrich von Pappenheim', { status: 'dow' }]], strength: ['Armata imperiale'], losses: ['Migliaia di morti e feriti'] },
+      { belligerents: ['Kingdom of Sweden'], commanders: [['Gustavus Adolphus', { status: 'kia' }], 'Bernard of Saxe-Weimar'], strength: ['Swedish army and Protestant allies'], losses: ['Thousands killed and wounded'] },
+      { belligerents: ['Holy Roman Empire'], commanders: ['Albrecht von Wallenstein', ['Gottfried Heinrich von Pappenheim', { status: 'dow' }]], strength: ['Imperial army'], losses: ['Thousands killed and wounded'] },
     ],
   },
 }
@@ -153,6 +210,7 @@ export const presets = Object.entries(exampleBattles).map(([id, { title }]) => (
 
 export function createBattle(id) {
   const example = Object.hasOwn(exampleBattles, id) ? exampleBattles[id] : {}
+  const allSideKeys = [...sideSections, ...supportSections]
   return {
     title: example.title ?? '',
     subtitle: example.subtitle ?? '',
@@ -163,9 +221,13 @@ export function createBattle(id) {
     territory: example.territory ?? false,
     civilian: example.civilian ?? false,
     third: false,
-    headings: mapSections([...detailSections, ...sideSections], {}, (_, label) => label),
+    uniformFlags: example.uniformFlags ?? true,
+    lossesLayout: example.lossesLayout ?? 'columns',
+    lossesSummary: entries(example.lossesSummary),
+    lossesTotal: entries(example.lossesTotal),
+    headings: mapSections([...detailSections, ...sideSections, ...supportSections], {}, (_, label) => label),
     details: mapSections(detailSections, example.details, entries),
-    sides: Array.from({ length: 3 }, (_, index) => mapSections(sideSections, example.sides?.[index], entries)),
+    sides: Array.from({ length: 3 }, (_, index) => mapSections(allSideKeys, example.sides?.[index], entries)),
     map: { visible: false, src: '', caption: '', marker: true, x: 50, y: 50, ...example.map },
   }
 }

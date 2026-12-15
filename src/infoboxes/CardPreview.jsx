@@ -4,7 +4,7 @@ import RichText from '../studio/RichText.jsx'
 function printableDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
   const date = new Date(value + 'T12:00:00Z')
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('it-IT', { dateStyle: 'long', timeZone: 'UTC' })
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' })
 }
 
 function safeLink(value) {

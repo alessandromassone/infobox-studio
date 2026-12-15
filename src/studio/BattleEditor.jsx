@@ -1,5 +1,11 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import {
+  hasVisibleEntry,
+  isUniformFlagsEnabled,
+  resolveBattleHeadings,
+  supportSections,
+} from '../infoboxes/battle/battleModel.js';
+import {
   IconArrowDown,
   IconArrowUp,
   IconClose,
@@ -12,16 +18,18 @@ import {
 } from './Icons.jsx';
 
 const HEADING_LABELS = {
-  date: 'Data',
-  place: 'Luogo',
-  result: 'Esito',
-  territorial: 'Modifiche territoriali',
-  belligerents: 'Schieramenti',
-  commanders: 'Comandanti',
-  units: 'Unità impiegate',
-  strength: 'Effettivi',
-  losses: 'Perdite',
-  civilian: 'Vittime civili',
+  date: 'Date',
+  place: 'Location',
+  result: 'Result',
+  territorial: 'Territorial changes',
+  belligerents: 'Belligerents',
+  combatSupport: 'Combat support',
+  nonCombatSupport: 'Non-combat support',
+  commanders: 'Commanders and leaders',
+  units: 'Units involved',
+  strength: 'Strength',
+  losses: 'Casualties and losses',
+  civilian: 'Civilian casualties',
 };
 
 const HEADING_ORDER = [
@@ -30,6 +38,8 @@ const HEADING_ORDER = [
   'result',
   'territorial',
   'belligerents',
+  'combatSupport',
+  'nonCombatSupport',
   'commanders',
   'units',
   'strength',
@@ -38,18 +48,18 @@ const HEADING_ORDER = [
 ];
 
 const INDENT_OPTIONS = [
-  { value: 0, label: 'Normale' },
-  { value: 1, label: 'Rientro 1' },
-  { value: 2, label: 'Rientro 2' },
-  { value: 3, label: 'Riga lunga' },
+  { value: 0, label: 'Normal' },
+  { value: 1, label: 'Indent 1' },
+  { value: 2, label: 'Indent 2' },
+  { value: 3, label: 'Divider line' },
 ];
 
 const TABS = [
-  { id: 'general', label: 'Generale' },
-  { id: 'details', label: 'Dettagli' },
-  { id: 'sides', label: 'Schieramenti' },
-  { id: 'map', label: 'Mappa' },
-  { id: 'headings', label: 'Intestazioni' },
+  { id: 'general', label: 'General' },
+  { id: 'details', label: 'Details' },
+  { id: 'sides', label: 'Belligerents' },
+  { id: 'map', label: 'Map' },
+  { id: 'headings', label: 'Headings' },
 ];
 
 function readImageFile(file, onLoad) {
@@ -139,20 +149,20 @@ function ImageSourceField({
           className="st-input"
           value={isDataUrl ? '' : value || ''}
           disabled={disabled}
-          placeholder={isDataUrl ? 'Immagine caricata dal dispositivo' : placeholder}
+          placeholder={isDataUrl ? 'Image uploaded from device' : placeholder}
           onChange={(e) => onChange(e.target.value)}
         />
         <FileUploadButton
-          label="Carica"
-          ariaLabel={`Carica file per ${label.toLowerCase()}`}
+          label="Upload"
+          ariaLabel={`Upload file for ${label.toLowerCase()}`}
           onFile={onChange}
         />
         {value && (
           <button
             type="button"
             className="st-btn st-btn--ghost st-btn--icon"
-            aria-label={`Rimuovi ${label.toLowerCase()}`}
-            title="Rimuovi immagine"
+            aria-label={`Remove ${label.toLowerCase()}`}
+            title="Remove image"
             disabled={disabled}
             onClick={() => onChange('')}
           >
@@ -164,7 +174,7 @@ function ImageSourceField({
         <div className="st-media-preview">
           <img src={value} alt={previewAlt} className="st-media-thumb" />
           <span className="st-media-meta">
-            {isDataUrl ? 'Immagine caricata dal dispositivo' : 'Immagine da percorso o URL'}
+            {isDataUrl ? 'Image uploaded from device' : 'Image from path or URL'}
           </span>
         </div>
       )}
@@ -200,6 +210,8 @@ function EntryRow({
   sectionLabel,
   showStatus,
   leaderStatuses,
+  uniformFlags,
+  onToggleUniformFlags,
   onUpdate,
   onMove,
   onRemove,
@@ -214,13 +226,13 @@ function EntryRow({
   return (
     <div className="st-entry">
       <div className="st-entry-main">
-        <div className="st-entry-order" role="group" aria-label={`Riordina voce ${index + 1}`}>
+        <div className="st-entry-order" role="group" aria-label={`Reorder entry ${index + 1}`}>
           <button
             type="button"
             className="st-icon-btn"
             disabled={index === 0}
-            aria-label={`Sposta in alto voce ${index + 1} in ${sectionLabel}`}
-            title="Sposta su"
+            aria-label={`Move entry ${index + 1} up in ${sectionLabel}`}
+            title="Move up"
             onClick={() => onMove(index, index - 1)}
           >
             <IconArrowUp size={13} />
@@ -229,8 +241,8 @@ function EntryRow({
             type="button"
             className="st-icon-btn"
             disabled={index === total - 1}
-            aria-label={`Sposta in basso voce ${index + 1} in ${sectionLabel}`}
-            title="Sposta giù"
+            aria-label={`Move entry ${index + 1} down in ${sectionLabel}`}
+            title="Move down"
             onClick={() => onMove(index, index + 1)}
           >
             <IconArrowDown size={13} />
@@ -241,31 +253,31 @@ function EntryRow({
           type="text"
           className="st-input st-entry-text"
           value={entry.text ?? ''}
-          placeholder="Testo della voce"
-          aria-label={`Voce ${index + 1} di ${sectionLabel}`}
+          placeholder="Entry text"
+          aria-label={`Entry ${index + 1} of ${sectionLabel}`}
           onChange={(e) => onUpdate({ text: e.target.value })}
         />
 
-        <div className="st-format-group" role="group" aria-label="Formattazione testo">
+        <div className="st-format-group" role="group" aria-label="Text formatting">
           <button
             type="button"
             className={`st-fmt-btn${bold ? ' is-active' : ''}`}
             aria-pressed={bold}
-            aria-label="Grassetto"
-            title="Grassetto"
+            aria-label="Bold"
+            title="Bold"
             onClick={() => onUpdate({ format: toFormatString(!bold, italic) })}
           >
-            <strong>G</strong>
+            <strong>B</strong>
           </button>
           <button
             type="button"
             className={`st-fmt-btn${italic ? ' is-active' : ''}`}
             aria-pressed={italic}
-            aria-label="Corsivo"
-            title="Corsivo"
+            aria-label="Italic"
+            title="Italic"
             onClick={() => onUpdate({ format: toFormatString(bold, !italic) })}
           >
-            <em>C</em>
+            <em>I</em>
           </button>
         </div>
 
@@ -274,8 +286,8 @@ function EntryRow({
           className={`st-icon-btn st-flag-trigger${hasFlag || flagOpen ? ' is-active' : ''}`}
           aria-expanded={flagOpen}
           aria-controls={`${rowId}-flag`}
-          aria-label={hasFlag ? 'Modifica bandiera' : 'Aggiungi bandiera'}
-          title={hasFlag ? 'Modifica bandiera' : 'Aggiungi bandiera'}
+          aria-label={hasFlag ? 'Edit flag' : 'Add flag'}
+          title={hasFlag ? 'Edit flag' : 'Add flag'}
           onClick={() => setFlagOpen((open) => !open)}
         >
           {hasFlag ? (
@@ -288,8 +300,8 @@ function EntryRow({
         <button
           type="button"
           className="st-icon-btn st-icon-btn--danger"
-          aria-label={`Elimina voce ${index + 1} da ${sectionLabel}`}
-          title="Elimina voce"
+          aria-label={`Delete entry ${index + 1} from ${sectionLabel}`}
+          title="Delete entry"
           onClick={onRemove}
         >
           <IconTrash size={14} />
@@ -298,7 +310,7 @@ function EntryRow({
 
       <div className="st-entry-meta">
         <label className="st-inline-field" htmlFor={`${rowId}-indent`}>
-          <span className="st-inline-label">Rientro</span>
+          <span className="st-inline-label">Indent</span>
           <select
             id={`${rowId}-indent`}
             className="st-select st-select--compact"
@@ -315,14 +327,14 @@ function EntryRow({
 
         {showStatus && (
           <label className="st-inline-field" htmlFor={`${rowId}-status`}>
-            <span className="st-inline-label">Stato</span>
+            <span className="st-inline-label">Status</span>
             <select
               id={`${rowId}-status`}
               className="st-select st-select--compact"
               value={entry.status ?? ''}
               onChange={(e) => onUpdate({ status: e.target.value })}
             >
-              {!hasEmptyStatusOption && <option value="">Nessuno</option>}
+              {!hasEmptyStatusOption && <option value="">None</option>}
               {leaderStatuses.map((status) => (
                 <option key={status.id} value={status.id}>
                   {status.label}
@@ -334,7 +346,7 @@ function EntryRow({
 
         {hasFlag && !flagOpen && (
           <span className="st-flag-summary">
-            Bandiera ({entry.flagHeight ?? 14} px)
+            {uniformFlags ? 'Flag (uniform)' : `Flag (${entry.flagHeight ?? 14} px)`}
           </span>
         )}
       </div>
@@ -343,7 +355,7 @@ function EntryRow({
         <div id={`${rowId}-flag`} className="st-flag-panel">
           <div className="st-flag-row">
             <label className="studio-sr-only" htmlFor={`${rowId}-flag-url`}>
-              Indirizzo URL bandiera
+              Flag image URL
             </label>
             <input
               id={`${rowId}-flag-url`}
@@ -351,23 +363,24 @@ function EntryRow({
               inputMode="url"
               className="st-input st-input--compact"
               value={isDataFlag ? '' : entry.flag || ''}
-              placeholder={isDataFlag ? 'Bandiera caricata dal dispositivo' : 'URL immagine bandiera'}
+              placeholder={isDataFlag ? 'Flag uploaded from device' : 'Flag image URL'}
               onChange={(e) => onUpdate({ flag: e.target.value })}
             />
             <FileUploadButton
-              label="Carica"
-              ariaLabel="Carica file bandiera"
+              label="Upload"
+              ariaLabel="Upload flag file"
               compact
               onFile={(dataUrl) => onUpdate({ flag: dataUrl })}
             />
-            <label className="st-flag-height" htmlFor={`${rowId}-flag-h`}>
-              <span>Altezza</span>
+            <label className={`st-flag-height${uniformFlags ? ' is-disabled' : ''}`} htmlFor={`${rowId}-flag-h`}>
+              <span>Height</span>
               <input
                 id={`${rowId}-flag-h`}
                 type="number"
                 min={8}
                 max={48}
                 step={1}
+                disabled={uniformFlags}
                 className="st-input st-input--compact st-input--num"
                 value={entry.flagHeight ?? 14}
                 onChange={(e) => {
@@ -381,14 +394,30 @@ function EntryRow({
               <button
                 type="button"
                 className="st-icon-btn st-icon-btn--danger"
-                aria-label="Rimuovi bandiera"
-                title="Rimuovi bandiera"
+                aria-label="Remove flag"
+                title="Remove flag"
                 onClick={() => onUpdate({ flag: '' })}
               >
                 <IconClose size={13} />
               </button>
             )}
           </div>
+          {onToggleUniformFlags && (
+            <div className="st-flag-uniform-note">
+              <span>
+                {uniformFlags
+                  ? 'Uniform sizing enabled: flags and emblems fit within 23×18 px without distortion.'
+                  : 'Individual height enabled for each flag.'}
+              </span>
+              <button
+                type="button"
+                className="st-text-link st-text-link--sm"
+                onClick={() => onToggleUniformFlags(!uniformFlags)}
+              >
+                {uniformFlags ? 'Use individual heights' : 'Enable uniform sizing'}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -400,6 +429,12 @@ function EntrySection({
   entries,
   showStatus = false,
   leaderStatuses = [],
+  uniformFlags = true,
+  onToggleUniformFlags,
+  isSubsection = false,
+  helperText,
+  emptyLabel = 'No entries yet.',
+  extraContent,
   onAdd,
   onClear,
   onUpdateEntry,
@@ -407,11 +442,15 @@ function EntrySection({
   onRemoveEntry,
 }) {
   return (
-    <section className="st-section-block">
+    <section className={`st-section-block${isSubsection ? ' st-section-block--sub' : ''}`}>
       <div className="st-section-head">
         <div className="st-section-title-group">
-          <h3 className="st-section-title">{title}</h3>
-          <span className="st-count" aria-label={`${entries.length} voci`}>
+          {isSubsection ? (
+            <h4 className="st-section-title st-section-title--sub">{title}</h4>
+          ) : (
+            <h3 className="st-section-title">{title}</h3>
+          )}
+          <span className="st-count" aria-label={`${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`}>
             {entries.length}
           </span>
         </div>
@@ -422,7 +461,7 @@ function EntrySection({
             onClick={onAdd}
           >
             <IconPlus size={14} />
-            <span>Aggiungi</span>
+            <span>Add</span>
           </button>
           <button
             type="button"
@@ -430,14 +469,17 @@ function EntrySection({
             disabled={entries.length === 0}
             onClick={onClear}
           >
-            Svuota
+            Clear
           </button>
         </div>
       </div>
 
+      {helperText && <p className="st-inline-note">{helperText}</p>}
+      {extraContent}
+
       {entries.length === 0 ? (
         <div className="st-empty-section">
-          <span>Nessuna voce inserita.</span>
+          <span>{emptyLabel}</span>
         </div>
       ) : (
         <div className="st-entries-list">
@@ -450,6 +492,8 @@ function EntrySection({
               sectionLabel={title}
               showStatus={showStatus}
               leaderStatuses={leaderStatuses}
+              uniformFlags={uniformFlags}
+              onToggleUniformFlags={onToggleUniformFlags}
               onUpdate={(patch) => onUpdateEntry(idx, patch)}
               onMove={onMoveEntry}
               onRemove={() => onRemoveEntry(idx)}
@@ -494,15 +538,47 @@ export default function BattleEditor({
     x: 50,
     y: 50,
   };
-  const headings = useMemo(() => battle.headings || {}, [battle.headings]);
+  const headings = useMemo(() => resolveBattleHeadings(battle.headings), [battle.headings]);
   const details = battle.details || {};
   const sides = battle.sides || [{}, {}, {}];
+  const uniformFlags = isUniformFlagsEnabled(battle);
+  const lossesLayout = battle.lossesLayout === 'single' ? 'single' : 'columns';
+  const lossesSummary = Array.isArray(battle.lossesSummary) ? battle.lossesSummary : [];
+  const lossesTotal = Array.isArray(battle.lossesTotal) ? battle.lossesTotal : [];
 
   const updateField = (key, value) => {
     setBattle((prev) => ({
       ...prev,
       [key]: value,
     }));
+  };
+
+  const updateTopLevelEntries = (key, updater) => {
+    setBattle((prev) => {
+      const currentList = Array.isArray(prev[key]) ? prev[key] : [];
+      return {
+        ...prev,
+        [key]: updater(currentList),
+      };
+    });
+  };
+
+  const copySideLossesToSummary = () => {
+    const activeSides = sides.slice(0, battle.third ? 3 : 2);
+    const copied = activeSides
+      .flatMap((side) => (Array.isArray(side?.losses) ? side.losses : []))
+      .filter(hasVisibleEntry)
+      .map((entry) =>
+        createEntry(entry.text ?? '', {
+          indent: entry.indent ?? 0,
+          format: entry.format ?? 'plain',
+          flag: entry.flag ?? '',
+          flagHeight: entry.flagHeight ?? 14,
+          status: entry.status ?? '',
+        })
+      );
+    if (copied.length === 0) return;
+    updateTopLevelEntries('lossesSummary', () => copied);
   };
 
   const updateMap = (patch) => {
@@ -629,7 +705,7 @@ export default function BattleEditor({
       <div className="st-preset-bar">
         <div className="st-preset-select-wrap">
           <label className="st-label st-label--inline" htmlFor="battle-preset-select">
-            Modello
+            Preset
           </label>
           <select
             id="battle-preset-select"
@@ -637,7 +713,7 @@ export default function BattleEditor({
             value={selectedPreset}
             onChange={(e) => handlePresetChange(e.target.value)}
           >
-            <option value="">Seleziona un conflitto preimpostato</option>
+            <option value="">Select a preset conflict</option>
             {presets.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.label}
@@ -652,10 +728,10 @@ export default function BattleEditor({
               type="button"
               className="st-btn st-btn--secondary st-btn--compact"
               onClick={() => setBattle(createBattle(selectedPreset))}
-              title="Ricarica i dati originali del modello selezionato"
+              title="Reload original data for the selected preset"
             >
               <IconReset size={14} />
-              <span>Ricarica</span>
+              <span>Reload</span>
             </button>
           )}
           <button
@@ -663,13 +739,13 @@ export default function BattleEditor({
             className="st-btn st-btn--ghost st-btn--compact"
             onClick={handleResetEmpty}
           >
-            Scheda vuota
+            Blank card
           </button>
         </div>
       </div>
 
       {/* Section Tabs */}
-      <div className="st-tabs" role="tablist" aria-label="Sezioni editor battaglia">
+      <div className="st-tabs" role="tablist" aria-label="Battle editor sections">
         {TABS.map((tab) => (
           <button
             key={tab.id}
@@ -686,7 +762,7 @@ export default function BattleEditor({
         ))}
       </div>
 
-      {/* TAB 1: Generale */}
+      {/* TAB 1: General */}
       {activeTab === 'general' && (
         <div
           role="tabpanel"
@@ -695,108 +771,108 @@ export default function BattleEditor({
           className="st-tabpanel"
         >
           <section className="st-group">
-            <h2 className="st-group-title">Intestazione</h2>
+            <h2 className="st-group-title">Header</h2>
             <div className="st-field-grid">
               <div className="st-field">
                 <label className="st-label" htmlFor="battle-title">
-                  Titolo della battaglia
+                  Battle title
                 </label>
                 <input
                   id="battle-title"
                   type="text"
                   className="st-input"
                   value={battle.title ?? ''}
-                  placeholder="Es. Battaglia di Waterloo"
+                  placeholder="e.g. Battle of Waterloo"
                   onChange={(e) => updateField('title', e.target.value)}
                 />
-                <button className="st-text-link" type="button" onClick={() => restoreGeneral('title')}>Ripristina titolo</button>
+                <button className="st-text-link" type="button" onClick={() => restoreGeneral('title')}>Restore title</button>
               </div>
 
               <div className="st-field">
                 <label className="st-label" htmlFor="battle-subtitle">
-                  Sottotitolo o conflitto
+                  Subtitle or conflict
                 </label>
                 <input
                   id="battle-subtitle"
                   type="text"
                   className="st-input"
                   value={battle.subtitle ?? ''}
-                  placeholder="Es. Parte della guerra della settima coalizione"
+                  placeholder="e.g. Part of the War of the Seventh Coalition"
                   onChange={(e) => updateField('subtitle', e.target.value)}
                 />
-                <button className="st-text-link" type="button" onClick={() => restoreGeneral('subtitle')}>Ripristina sottotitolo</button>
+                <button className="st-text-link" type="button" onClick={() => restoreGeneral('subtitle')}>Restore subtitle</button>
               </div>
             </div>
 
             <div className="st-field">
               <label className="st-label" htmlFor="battle-summary">
-                Nota o sommario
+                Note or summary
               </label>
               <textarea
                 id="battle-summary"
                 rows={3}
                 className="st-textarea"
                 value={battle.summary ?? ''}
-                placeholder="Breve sintesi opzionale visualizzata nella scheda"
+                placeholder="Optional short summary shown in the infobox"
                 onChange={(e) => updateField('summary', e.target.value)}
               />
             </div>
           </section>
 
           <section className="st-group">
-            <h2 className="st-group-title">Immagine di copertina</h2>
+            <h2 className="st-group-title">Cover image</h2>
             <ImageSourceField
               id="battle-cover-image"
-              label="Immagine principale"
+              label="Main image"
               value={battle.image ?? ''}
               placeholder="https://upload.wikimedia.org/..."
-              previewAlt="Anteprima immagine di copertina"
+              previewAlt="Cover image preview"
               onChange={(val) => updateField('image', val)}
             />
             <div className="st-field">
               <label className="st-label" htmlFor="battle-caption">
-                Didascalia immagine
+                Image caption
               </label>
               <input
                 id="battle-caption"
                 type="text"
                 className="st-input"
                 value={battle.caption ?? ''}
-                placeholder="Descrizione breve sotto l'immagine"
+                placeholder="Short description below the image"
                 onChange={(e) => updateField('caption', e.target.value)}
               />
-              <button className="st-text-link" type="button" onClick={() => restoreGeneral('caption')}>Ripristina didascalia</button>
+              <button className="st-text-link" type="button" onClick={() => restoreGeneral('caption')}>Restore caption</button>
             </div>
           </section>
 
           <section className="st-group">
-            <h2 className="st-group-title">Sezioni opzionali</h2>
+            <h2 className="st-group-title">Optional sections</h2>
             <div className="st-toggle-list">
               <ToggleRow
                 id="battle-opt-units"
-                label="Unità impiegate"
-                description="Aggiunge la sezione unità per ciascuno schieramento"
+                label="Units involved"
+                description="Adds a units section for each side"
                 checked={battle.units}
                 onChange={(val) => updateField('units', val)}
               />
               <ToggleRow
                 id="battle-opt-territory"
-                label="Modifiche territoriali"
-                description="Mostra la riga dedicata ai cambiamenti territoriali nei dettagli"
+                label="Territorial changes"
+                description="Shows a dedicated territorial changes row in Details"
                 checked={battle.territory}
                 onChange={(val) => updateField('territory', val)}
               />
               <ToggleRow
                 id="battle-opt-civilian"
-                label="Vittime civili"
-                description="Abilita la sezione dedicata alle perdite civili nei dettagli"
+                label="Civilian casualties"
+                description="Enables a dedicated civilian casualties section in Details"
                 checked={battle.civilian}
                 onChange={(val) => updateField('civilian', val)}
               />
               <ToggleRow
                 id="battle-opt-third"
-                label="Terzo schieramento"
-                description="Estende le colonne degli schieramenti da due a tre fazioni"
+                label="Third side"
+                description="Expands the belligerents columns from two to three sides"
                 checked={battle.third}
                 onChange={(val) => {
                   updateField('third', val);
@@ -805,12 +881,26 @@ export default function BattleEditor({
                   }
                 }}
               />
+              <ToggleRow
+                id="battle-opt-uniform-flags"
+                label="Uniform flag sizes"
+                description="Aligns flags and emblems in a shared slot (max 23×18 px) without distortion; turn off to set height per entry"
+                checked={uniformFlags}
+                onChange={(val) => updateField('uniformFlags', val)}
+              />
+              <ToggleRow
+                id="battle-opt-losses-single"
+                label="Single-column casualties"
+                description="Merges Casualties and losses into one full-width cell across all sides while preserving per-side entries"
+                checked={lossesLayout === 'single'}
+                onChange={(val) => updateField('lossesLayout', val ? 'single' : 'columns')}
+              />
             </div>
           </section>
         </div>
       )}
 
-      {/* TAB 2: Dettagli */}
+      {/* TAB 2: Details */}
       {activeTab === 'details' && (
         <div
           role="tabpanel"
@@ -826,6 +916,8 @@ export default function BattleEditor({
                 key={section.key}
                 title={displayLabel}
                 entries={list}
+                uniformFlags={uniformFlags}
+                onToggleUniformFlags={(val) => updateField('uniformFlags', val)}
                 onAdd={() =>
                   updateDetailEntries(section.key, (prev) => [...prev, createEntry()])
                 }
@@ -848,19 +940,19 @@ export default function BattleEditor({
           })}
 
           <button type="button" className="st-btn st-btn--secondary" onClick={restoreDetails}>
-            Ripristina riepilogo
+            Restore summary
           </button>
 
           {(!battle.territory || !battle.civilian) && (
             <p className="st-inline-note">
-              Sezioni opzionali disattivate:{' '}
+              Optional sections disabled:{' '}
               {!battle.territory && (
                 <button
                   type="button"
                   className="st-text-link"
                   onClick={() => updateField('territory', true)}
                 >
-                  attiva modifiche territoriali
+                  enable territorial changes
                 </button>
               )}
               {!battle.territory && !battle.civilian && ', '}
@@ -870,7 +962,7 @@ export default function BattleEditor({
                   className="st-text-link"
                   onClick={() => updateField('civilian', true)}
                 >
-                  attiva vittime civili
+                  enable civilian casualties
                 </button>
               )}
               .
@@ -879,7 +971,7 @@ export default function BattleEditor({
         </div>
       )}
 
-      {/* TAB 3: Schieramenti */}
+      {/* TAB 3: Belligerents */}
       {activeTab === 'sides' && (
         <div
           role="tabpanel"
@@ -888,7 +980,7 @@ export default function BattleEditor({
           className="st-tabpanel"
         >
           <div className="st-side-bar">
-            <div className="st-segmented" role="tablist" aria-label="Seleziona fazione">
+            <div className="st-segmented" role="tablist" aria-label="Select side">
               {Array.from({ length: sideCount }, (_, idx) => (
                 <button
                   key={idx}
@@ -898,7 +990,7 @@ export default function BattleEditor({
                   className={`st-seg-btn${effectiveSide === idx ? ' is-active' : ''}`}
                   onClick={() => setActiveSide(idx)}
                 >
-                  Fazione {idx + 1}
+                  Side {idx + 1}
                 </button>
               ))}
             </div>
@@ -915,7 +1007,7 @@ export default function BattleEditor({
                   }
                 }}
               />
-              <span>Terza fazione</span>
+              <span>Third side</span>
             </label>
           </div>
 
@@ -924,48 +1016,244 @@ export default function BattleEditor({
             const displayLabel = headings[section.key] || section.label;
             const isCommanders = section.key === 'commanders';
 
+            if (section.key === 'losses') {
+              const activeSides = sides.slice(0, sideCount);
+              const hasAnySideLosses = activeSides.some((side) =>
+                (side?.losses || []).some(hasVisibleEntry)
+              );
+              const hasSummaryEntries = lossesSummary.some(hasVisibleEntry);
+
+              return (
+                <div key="losses-block" className="st-losses-block">
+                  <div className="st-losses-header">
+                    <span className="st-inline-label">{displayLabel} layout</span>
+                    <div
+                      className="st-segmented"
+                      role="group"
+                      aria-label="Casualties and losses column layout"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={lossesLayout === 'columns'}
+                        className={`st-seg-btn${lossesLayout === 'columns' ? ' is-active' : ''}`}
+                        onClick={() => updateField('lossesLayout', 'columns')}
+                      >
+                        Per side
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={lossesLayout === 'single'}
+                        className={`st-seg-btn${lossesLayout === 'single' ? ' is-active' : ''}`}
+                        onClick={() => updateField('lossesLayout', 'single')}
+                      >
+                        Single column
+                      </button>
+                    </div>
+                  </div>
+
+                  {lossesLayout === 'single' ? (
+                    <EntrySection
+                      key="losses-single-summary"
+                      title={`${displayLabel} (single column)`}
+                      entries={lossesSummary}
+                      uniformFlags={uniformFlags}
+                      onToggleUniformFlags={(val) => updateField('uniformFlags', val)}
+                      helperText="Displayed full-width across all columns. Per-side casualties remain saved if you switch back to columns."
+                      emptyLabel={
+                        hasAnySideLosses
+                          ? 'No dedicated summary yet: preview reuses casualties from each side.'
+                          : 'No casualty entries yet.'
+                      }
+                      extraContent={
+                        !hasSummaryEntries && hasAnySideLosses ? (
+                          <div className="st-losses-reuse-bar">
+                            <span>
+                              Preview is showing casualties already entered on each side in a single column.
+                            </span>
+                            <button
+                              type="button"
+                              className="st-btn st-btn--secondary st-btn--compact"
+                              onClick={copySideLossesToSummary}
+                            >
+                              Copy from sides
+                            </button>
+                          </div>
+                        ) : null
+                      }
+                      onAdd={() =>
+                        updateTopLevelEntries('lossesSummary', (prev) => [...prev, createEntry()])
+                      }
+                      onClear={() => updateTopLevelEntries('lossesSummary', () => [])}
+                      onUpdateEntry={(idx, patch) =>
+                        updateTopLevelEntries('lossesSummary', (prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, ...patch } : item))
+                        )
+                      }
+                      onMoveEntry={(from, to) =>
+                        updateTopLevelEntries('lossesSummary', (prev) => moveItem(prev, from, to))
+                      }
+                      onRemoveEntry={(idx) =>
+                        updateTopLevelEntries('lossesSummary', (prev) =>
+                          prev.filter((_, i) => i !== idx)
+                        )
+                      }
+                    />
+                  ) : (
+                    <>
+                      <EntrySection
+                        key={`${effectiveSide}-losses`}
+                        title={displayLabel}
+                        entries={list}
+                        uniformFlags={uniformFlags}
+                        onToggleUniformFlags={(val) => updateField('uniformFlags', val)}
+                        onAdd={() =>
+                          updateSideEntries(effectiveSide, 'losses', (prev) => [
+                            ...prev,
+                            createEntry(),
+                          ])
+                        }
+                        onClear={() => updateSideEntries(effectiveSide, 'losses', () => [])}
+                        onUpdateEntry={(idx, patch) =>
+                          updateSideEntries(effectiveSide, 'losses', (prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, ...patch } : item))
+                          )
+                        }
+                        onMoveEntry={(from, to) =>
+                          updateSideEntries(effectiveSide, 'losses', (prev) =>
+                            moveItem(prev, from, to)
+                          )
+                        }
+                        onRemoveEntry={(idx) =>
+                          updateSideEntries(effectiveSide, 'losses', (prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                      />
+
+                      <div className="st-support-subsections">
+                        <EntrySection
+                          key="losses-total-row"
+                          title="Total casualties (full width)"
+                          isSubsection
+                          entries={lossesTotal}
+                          uniformFlags={uniformFlags}
+                          onToggleUniformFlags={(val) => updateField('uniformFlags', val)}
+                          helperText="Optional full-width row below the casualty columns (Civilian casualties remains separate)."
+                          emptyLabel="No full-width total yet."
+                          onAdd={() =>
+                            updateTopLevelEntries('lossesTotal', (prev) => [...prev, createEntry()])
+                          }
+                          onClear={() => updateTopLevelEntries('lossesTotal', () => [])}
+                          onUpdateEntry={(idx, patch) =>
+                            updateTopLevelEntries('lossesTotal', (prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, ...patch } : item))
+                            )
+                          }
+                          onMoveEntry={(from, to) =>
+                            updateTopLevelEntries('lossesTotal', (prev) => moveItem(prev, from, to))
+                          }
+                          onRemoveEntry={(idx) =>
+                            updateTopLevelEntries('lossesTotal', (prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            }
+
             return (
-              <EntrySection
-                key={`${effectiveSide}-${section.key}`}
-                title={displayLabel}
-                entries={list}
-                showStatus={isCommanders}
-                leaderStatuses={leaderStatuses}
-                onAdd={() =>
-                  updateSideEntries(effectiveSide, section.key, (prev) => [
-                    ...prev,
-                    createEntry(),
-                  ])
-                }
-                onClear={() => updateSideEntries(effectiveSide, section.key, () => [])}
-                onUpdateEntry={(idx, patch) =>
-                  updateSideEntries(effectiveSide, section.key, (prev) =>
-                    prev.map((item, i) => (i === idx ? { ...item, ...patch } : item))
-                  )
-                }
-                onMoveEntry={(from, to) =>
-                  updateSideEntries(effectiveSide, section.key, (prev) =>
-                    moveItem(prev, from, to)
-                  )
-                }
-                onRemoveEntry={(idx) =>
-                  updateSideEntries(effectiveSide, section.key, (prev) =>
-                    prev.filter((_, i) => i !== idx)
-                  )
-                }
-              />
+              <div key={`${effectiveSide}-${section.key}`} className="st-side-section-wrap">
+                <EntrySection
+                  title={displayLabel}
+                  entries={list}
+                  showStatus={isCommanders}
+                  leaderStatuses={leaderStatuses}
+                  uniformFlags={uniformFlags}
+                  onToggleUniformFlags={(val) => updateField('uniformFlags', val)}
+                  onAdd={() =>
+                    updateSideEntries(effectiveSide, section.key, (prev) => [
+                      ...prev,
+                      createEntry(),
+                    ])
+                  }
+                  onClear={() => updateSideEntries(effectiveSide, section.key, () => [])}
+                  onUpdateEntry={(idx, patch) =>
+                    updateSideEntries(effectiveSide, section.key, (prev) =>
+                      prev.map((item, i) => (i === idx ? { ...item, ...patch } : item))
+                    )
+                  }
+                  onMoveEntry={(from, to) =>
+                    updateSideEntries(effectiveSide, section.key, (prev) =>
+                      moveItem(prev, from, to)
+                    )
+                  }
+                  onRemoveEntry={(idx) =>
+                    updateSideEntries(effectiveSide, section.key, (prev) =>
+                      prev.filter((_, i) => i !== idx)
+                    )
+                  }
+                />
+
+                {section.key === 'belligerents' && (
+                  <div className="st-support-subsections">
+                    {supportSections.map((sub) => {
+                      const subList = currentSideData[sub.key] || [];
+                      const subLabel = headings[sub.key] !== undefined && headings[sub.key] !== ''
+                        ? headings[sub.key]
+                        : sub.label;
+                      return (
+                        <EntrySection
+                          key={`${effectiveSide}-${sub.key}`}
+                          title={subLabel}
+                          isSubsection
+                          entries={subList}
+                          uniformFlags={uniformFlags}
+                          onToggleUniformFlags={(val) => updateField('uniformFlags', val)}
+                          emptyLabel="No support entries yet."
+                          onAdd={() =>
+                            updateSideEntries(effectiveSide, sub.key, (prev) => [
+                              ...prev,
+                              createEntry(),
+                            ])
+                          }
+                          onClear={() => updateSideEntries(effectiveSide, sub.key, () => [])}
+                          onUpdateEntry={(idx, patch) =>
+                            updateSideEntries(effectiveSide, sub.key, (prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, ...patch } : item))
+                            )
+                          }
+                          onMoveEntry={(from, to) =>
+                            updateSideEntries(effectiveSide, sub.key, (prev) =>
+                              moveItem(prev, from, to)
+                            )
+                          }
+                          onRemoveEntry={(idx) =>
+                            updateSideEntries(effectiveSide, sub.key, (prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             );
           })}
 
           {!battle.units && (
             <p className="st-inline-note">
-              Vuoi indicare i reparti coinvolti?{' '}
+              Want to list the units involved?{' '}
               <button
                 type="button"
                 className="st-text-link"
                 onClick={() => updateField('units', true)}
               >
-                Attiva la sezione unità impiegate
+                Enable the Units involved section
               </button>
               .
             </p>
@@ -973,7 +1261,7 @@ export default function BattleEditor({
         </div>
       )}
 
-      {/* TAB 4: Mappa */}
+      {/* TAB 4: Map */}
       {activeTab === 'map' && (
         <div
           role="tabpanel"
@@ -982,12 +1270,12 @@ export default function BattleEditor({
           className="st-tabpanel"
         >
           <section className="st-group">
-            <h2 className="st-group-title">Mappa di localizzazione</h2>
+            <h2 className="st-group-title">Location map</h2>
             <div className="st-toggle-list">
               <ToggleRow
                 id="battle-map-visible"
-                label="Mostra mappa nell'infobox"
-                description="Inserisce la carta geografica con eventuale segnaposto"
+                label="Show map in infobox"
+                description="Displays the location map with an optional marker"
                 checked={mapState.visible}
                 onChange={(val) => updateMap({ visible: val })}
               />
@@ -996,23 +1284,23 @@ export default function BattleEditor({
             <div className={`st-map-fields${!mapState.visible ? ' is-muted' : ''}`}>
               <ImageSourceField
                 id="battle-map-src"
-                label="Immagine della mappa"
+                label="Map image"
                 value={mapState.src ?? ''}
                 placeholder="https://upload.wikimedia.org/..."
-                previewAlt="Anteprima mappa di localizzazione"
+                previewAlt="Location map preview"
                 onChange={(val) => updateMap({ src: val })}
               />
 
               <div className="st-field">
                 <label className="st-label" htmlFor="battle-map-caption">
-                  Didascalia mappa
+                  Map caption
                 </label>
                 <input
                   id="battle-map-caption"
                   type="text"
                   className="st-input"
                   value={mapState.caption ?? ''}
-                  placeholder="Es. Posizione della battaglia in Europa"
+                  placeholder="e.g. Location of the battle in Europe"
                   onChange={(e) => updateMap({ caption: e.target.value })}
                 />
               </div>
@@ -1021,22 +1309,22 @@ export default function BattleEditor({
 
           <section className="st-group">
             <div className="st-group-head-row">
-              <h2 className="st-group-title">Marcatore e coordinate</h2>
+              <h2 className="st-group-title">Marker and coordinates</h2>
               <button
                 type="button"
                 className="st-btn st-btn--ghost st-btn--compact"
                 onClick={() => updateMap({ x: 50, y: 50 })}
               >
                 <IconMapPin size={14} />
-                <span>Centra</span>
+                <span>Center</span>
               </button>
             </div>
 
             <div className="st-toggle-list">
               <ToggleRow
                 id="battle-map-marker"
-                label="Mostra marcatore"
-                description="Posiziona il punto della battaglia sulle coordinate indicate"
+                label="Show marker"
+                description="Places the battle location dot at the coordinates below"
                 checked={mapState.marker}
                 onChange={(val) => updateMap({ marker: val })}
               />
@@ -1046,7 +1334,7 @@ export default function BattleEditor({
               <div className="st-coord-control">
                 <div className="st-coord-head">
                   <label className="st-label" htmlFor="battle-map-x">
-                    Orizzontale (X)
+                    Horizontal (X)
                   </label>
                   <div className="st-coord-num">
                     <input
@@ -1071,7 +1359,7 @@ export default function BattleEditor({
                   max={100}
                   step={0.5}
                   className="st-range"
-                  aria-label="Posizione orizzontale marcatore"
+                  aria-label="Horizontal marker position"
                   value={Number(mapState.x ?? 50)}
                   onChange={(e) => updateMap({ x: parseFloat(e.target.value) })}
                 />
@@ -1080,7 +1368,7 @@ export default function BattleEditor({
               <div className="st-coord-control">
                 <div className="st-coord-head">
                   <label className="st-label" htmlFor="battle-map-y">
-                    Verticale (Y)
+                    Vertical (Y)
                   </label>
                   <div className="st-coord-num">
                     <input
@@ -1105,7 +1393,7 @@ export default function BattleEditor({
                   max={100}
                   step={0.5}
                   className="st-range"
-                  aria-label="Posizione verticale marcatore"
+                  aria-label="Vertical marker position"
                   value={Number(mapState.y ?? 50)}
                   onChange={(e) => updateMap({ y: parseFloat(e.target.value) })}
                 />
@@ -1113,13 +1401,13 @@ export default function BattleEditor({
             </div>
 
             <p className="st-inline-note">
-              Quando la mappa e il marcatore sono attivi, puoi anche trascinare il segnaposto direttamente nell&apos;anteprima.
+              When the map and marker are enabled, you can also drag the marker directly in the preview.
             </p>
           </section>
         </div>
       )}
 
-      {/* TAB 5: Intestazioni */}
+      {/* TAB 5: Headings */}
       {activeTab === 'headings' && (
         <div
           role="tabpanel"
@@ -1129,21 +1417,21 @@ export default function BattleEditor({
         >
           <section className="st-group">
             <div className="st-group-head-row">
-              <h2 className="st-group-title">Etichette delle sezioni</h2>
+              <h2 className="st-group-title">Section labels</h2>
               <button
                 type="button"
                 className="st-btn st-btn--secondary st-btn--compact"
                 onClick={resetAllHeadings}
               >
                 <IconReset size={14} />
-                <span>Ripristina predefinite</span>
+                <span>Reset defaults</span>
               </button>
             </div>
 
             <div className="st-headings-grid">
               {headingKeys.map((key) => {
                 const defaultVal = defaultHeadings[key] ?? '';
-                const currentVal = headings[key] ?? '';
+                const currentVal = headings[key] !== undefined ? headings[key] : defaultVal;
                 const isChanged = defaultVal !== '' && currentVal !== defaultVal;
 
                 return (
@@ -1158,7 +1446,7 @@ export default function BattleEditor({
                           className="st-text-link st-text-link--sm"
                           onClick={() => updateHeading(key, defaultVal)}
                         >
-                          Ripristina
+                          Reset
                         </button>
                       )}
                     </div>

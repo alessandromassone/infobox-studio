@@ -10,7 +10,11 @@
   },
   "rewrites": [
     { "source": "/biography", "destination": "/index.html" },
+    { "source": "/biography/:projectId", "destination": "/index.html" },
     { "source": "/election", "destination": "/index.html" },
-    { "source": "/battle", "destination": "/index.html" }
+    { "source": "/election/:projectId", "destination": "/index.html" },
+    { "source": "/battle", "destination": "/index.html" },
+    { "source": "/battle/:projectId", "destination": "/index.html" },
+    { "source": "/projects", "destination": "/index.html" }
   ]
 }

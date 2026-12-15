@@ -1,13 +1,27 @@
 import { Fragment } from 'react'
 
-const token = /\\([*^])|\{\{\s*(increase|decrease)\s*\}\}|\{\{\s*color\s*\|\s*(#[\da-f]{3,8})\s*\|\s*([^}]+)}}|\^\{([^}]+)}|('{5}|'{3}|'{2})([^\n]+?)\6|\*([^*\n]+)\*|--|<(b|i|a|strong|em)(?:\s+href=["'](https?:\/\/[^"'<>]+)["'])?>([\s\S]*?)<\/\9>/gi
+const token = /\\([*^[\]])|\{\{\s*(increase|decrease)\s*\}\}|\{\{\s*color\s*\|\s*(#[\da-f]{3,8})\s*\|\s*([^}]+)}}|\^\{([^}]+)}|('{5}|'{3}|'{2})([^\n]+?)\6|\[\[([^[\]\n]+)\]\]|\*([^*\n]+)\*|--|<(b|i|a|strong|em)(?:\s+href=["'](https?:\/\/[^"'<>]+)["'])?>([\s\S]*?)<\/\10>/gi
 
 function renderRuns(text, depth = 0) {
   if (depth > 6) return text
   const runs = []
   let offset = 0
   for (const match of text.matchAll(token)) {
-    const [value, escaped, trend, color, coloredText, superscript, quotes, emphasized, link, htmlTag, href, inner] = match
+    const [
+      value,
+      escaped,
+      trend,
+      color,
+      coloredText,
+      superscript,
+      quotes,
+      emphasized,
+      wikiLink,
+      link,
+      htmlTag,
+      href,
+      inner,
+    ] = match
     runs.push(text.slice(offset, match.index))
     offset = match.index + value.length
     const renderInner = (content) => renderRuns(content, depth + 1)
@@ -22,7 +36,8 @@ function renderRuns(text, depth = 0) {
       if (quotes.length === 5) element = <strong><em>{renderInner(emphasized)}</em></strong>
       else if (quotes.length === 3) element = <strong>{renderInner(emphasized)}</strong>
       else element = <em>{renderInner(emphasized)}</em>
-    } else if (link) element = <span className="rich-link">{renderInner(link)}</span>
+    } else if (wikiLink) element = <span className="rich-link">{renderInner(wikiLink)}</span>
+    else if (link) element = <span className="rich-link">{renderInner(link)}</span>
     else if (htmlTag) {
       const tag = htmlTag.toLowerCase()
       if (tag === 'a') {

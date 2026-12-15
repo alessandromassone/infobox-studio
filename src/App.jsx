@@ -2,12 +2,14 @@ import { BrowserRouter as Router, Routes, Route, NavLink, Navigate, useLocation 
 import BiographyBuilder from './infoboxes/biography/BiographyBuilder';
 import ElectionBuilder from './infoboxes/election/ElectionBuilder';
 import BattleBuilder from './infoboxes/battle/BattleBuilder.jsx';
+import Projects from './studio/Projects.jsx';
 import './studio/studio.css';
 
 const NAV_ITEMS = [
-  { to: '/biography', label: 'Biografia', matchRoot: true },
-  { to: '/election', label: 'Elezione', matchRoot: false },
-  { to: '/battle', label: 'Battaglia', matchRoot: false },
+  { to: '/biography', label: 'Biography', matchRoot: true },
+  { to: '/election', label: 'Election', matchRoot: false },
+  { to: '/battle', label: 'Battle', matchRoot: false },
+  { to: '/projects', label: 'Projects', matchRoot: false },
 ];
 
 function StudioShell() {
@@ -16,12 +18,12 @@ function StudioShell() {
   return (
     <div className="studio-app">
       <a href="#studio-main" className="studio-skip-link">
-        Vai al contenuto principale
+        Skip to main content
       </a>
 
       <header className="studio-header">
         <div className="studio-header-inner">
-          <NavLink to="/" className="studio-brand" aria-label="Infobox Studio, pagina iniziale">
+          <NavLink to="/" className="studio-brand" aria-label="Infobox Studio, home">
             <span className="studio-brand-mark" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
                 <rect x="2" y="2.5" width="16" height="15" rx="2" stroke="currentColor" strokeWidth="1.6" />
@@ -31,10 +33,10 @@ function StudioShell() {
             <span className="studio-brand-name">Infobox Studio</span>
           </NavLink>
 
-          <nav className="studio-nav" aria-label="Tipologie di infobox">
+          <nav className="studio-nav" aria-label="Infobox types">
             {NAV_ITEMS.map((item) => {
               const isCurrent =
-                pathname === item.to || (item.matchRoot && pathname === '/');
+                pathname === item.to || pathname.startsWith(`${item.to}/`) || (item.matchRoot && pathname === '/');
               return (
                 <NavLink
                   key={item.to}
@@ -52,10 +54,11 @@ function StudioShell() {
 
       <main id="studio-main" className="studio-main">
         <Routes>
-          <Route path="/" element={<BiographyBuilder />} />
-          <Route path="/biography" element={<BiographyBuilder />} />
-          <Route path="/election" element={<ElectionBuilder />} />
-          <Route path="/battle" element={<BattleBuilder />} />
+          <Route path="/" element={<BiographyBuilder key={pathname} />} />
+          <Route path="/biography/:projectId?" element={<BiographyBuilder key={pathname} />} />
+          <Route path="/election/:projectId?" element={<ElectionBuilder key={pathname} />} />
+          <Route path="/battle/:projectId?" element={<BattleBuilder key={pathname} />} />
+          <Route path="/projects" element={<Projects />} />
           <Route path="*" element={<Navigate to="/biography" replace />} />
         </Routes>
       </main>

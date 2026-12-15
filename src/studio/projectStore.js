@@ -1,0 +1,208 @@
+import { clearJournal, journalDraft, readJournal, readLocal, recoverDraft } from './draftJournal.js'
+import { projectKinds } from './projectRoutes.js'
+
+const databaseName = 'infobox-studio'
+const editorSession = crypto.randomUUID()
+const legacyKey = (key) => `infobox-studio:draft:v1:${key}`
+
+let connection
+
+function openDatabase() {
+  if (!connection) {
+    connection = new Promise((resolve, reject) => {
+      const request = indexedDB.open(databaseName, 1)
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore('drafts', { keyPath: 'key' })
+        request.result.createObjectStore('projects', { keyPath: 'id' })
+      }
+      request.onsuccess = () => {
+        const database = request.result
+        database.onversionchange = () => {
+          database.close()
+          connection = undefined
+        }
+        resolve(database)
+      }
+      request.onerror = () => reject(request.error)
+      request.onblocked = () => reject(new Error('Local storage is blocked by another tab.'))
+    }).catch((error) => {
+      connection = undefined
+      throw error
+    })
+  }
+  return connection
+}
+
+async function transaction(storeName, mode, action, extraStores = []) {
+  const database = await openDatabase()
+  return new Promise((resolve, reject) => {
+    const stores = [storeName, ...extraStores]
+    const transaction = mode === 'readwrite'
+      ? database.transaction(stores, mode, { durability: 'strict' })
+      : database.transaction(stores, mode)
+    let result
+    transaction.oncomplete = () => resolve(result)
+    transaction.onabort = () => reject(transaction.error || new Error('The local save was interrupted.'))
+    action(transaction.objectStore(storeName), (value) => { result = value }, transaction)
+  })
+}
+
+function read(storeName, key) {
+  return transaction(storeName, 'readonly', (store, done) => {
+    const request = key ? store.get(key) : store.getAll()
+    request.onsuccess = () => done(request.result)
+  })
+}
+
+export function makeDraft(key, value, baseRevision, previous, dirty = true, kind = previous?.kind) {
+  return {
+    key, kind, value, baseRevision, dirty, revision: crypto.randomUUID(), editorSession,
+    parentRevision: previous?.revision ?? null,
+    edited: Math.max(Date.now(), (previous?.edited || 0) + 1),
+  }
+}
+
+function newer(candidate, saved) {
+  return !saved || candidate.edited > saved.edited ||
+    (candidate.edited === saved.edited && candidate.revision > saved.revision)
+}
+
+function writeDraft(record) {
+  return transaction('drafts', 'readwrite', (store, done, transaction) => {
+    const request = store.get(record.key)
+    request.onsuccess = () => {
+      const current = request.result
+      const replace = newer(record, current)
+      if (replace) store.put(record)
+      const competing = record.dirty && current?.dirty && record.editorSession && current.editorSession
+        && record.editorSession !== current.editorSession && record.revision !== current.revision
+        && record.parentRevision !== current.revision && current.parentRevision !== record.revision
+      if (!competing) return
+
+      const displaced = replace ? current : record
+      const kind = displaced.kind ?? record.kind
+      if (!kind || !projectKinds[kind]) return
+      const projects = transaction.objectStore('projects')
+      const existing = projects.get(displaced.revision)
+      existing.onsuccess = () => {
+        if (!existing.result) {
+          const label = String(displaced.value?.title ?? '').trim() || projectKinds[kind]
+          projects.add({
+            id: displaced.revision, kind, title: `Recovered draft · ${label}`, document: displaced.value,
+            edited: displaced.edited, revision: crypto.randomUUID(), dirty: true, remoteVersion: null,
+            created_at: new Date(displaced.edited).toISOString(),
+          })
+        }
+        done(true)
+      }
+    }
+  }, ['projects'])
+}
+
+export async function loadDraft(key, projectId, kind, initialValue) {
+  const journal = readJournal(key)
+  const legacy = projectId ? null : readLocal(legacyKey(key))
+  let record
+  let project
+  try {
+    [record, project] = await Promise.all([read('drafts', key), projectId && read('projects', projectId)])
+  } catch (error) {
+    if (projectId) throw error
+    return { record: recoverDraft(journal) || makeDraft(key, legacy ?? initialValue(), null, undefined, true, kind), storageError: true }
+  }
+  if (projectId && (!project || project.kind !== kind)) {
+    throw new Error('This project is unavailable in the local library.')
+  }
+  const seed = project ? {
+    key, kind, value: project.document, baseRevision: project.revision, revision: project.revision,
+    edited: project.edited, dirty: false,
+  } : null
+  const recovery = recoverDraft(journal, record) || recoverDraft(journal, seed)
+  const recovered = recovery?.key === key && newer(recovery, record)
+  if (recovered) record = recovery
+  if (project && record) {
+    const includedInProject = record.baseRevision === project.savedFrom?.baseRevision &&
+      !newer(record, project.savedFrom)
+    if (includedInProject || (!record.dirty && record.baseRevision !== project.revision)) record = null
+  }
+  if (recovered && record) {
+    try {
+      await writeDraft(record)
+      clearJournal(record)
+    } catch {
+      return { record, project, storageError: true }
+    }
+  }
+  if (!record && legacy) {
+    record = makeDraft(key, legacy, null, undefined, true, kind)
+    try {
+      await writeDraft(record)
+    } catch {
+      return { record, storageError: true }
+    }
+    try {
+      localStorage.removeItem(legacyKey(key))
+    } catch {
+      // The legacy draft can still be kept if storage access changes.
+    }
+  }
+  return { record: record || seed || makeDraft(key, initialValue(), null, undefined, false, kind), project }
+}
+
+export function persistDraft(record, previous) {
+  journalDraft(record, previous)
+  return writeDraft(record).then((recovered) => {
+    clearJournal(record)
+    return recovered
+  })
+}
+
+export const listProjects = () => read('projects')
+
+export function saveProject({ id, kind, title, snapshot, baseRevision }) {
+  const projectId = id ?? crypto.randomUUID()
+  return transaction('projects', 'readwrite', (store, done) => {
+    const request = store.get(projectId)
+    request.onsuccess = () => {
+      const existing = request.result
+      if (id && (!existing || existing.revision !== baseRevision)) {
+        done(null)
+        return
+      }
+      const edited = Date.now()
+      const project = {
+        id: projectId, kind, title, document: snapshot.value, edited, revision: crypto.randomUUID(),
+        savedFrom: existing ? { edited: snapshot.edited, revision: snapshot.revision, baseRevision } : null,
+        created_at: existing?.created_at || new Date(edited).toISOString(),
+        remoteVersion: existing?.remoteVersion || null, dirty: true,
+      }
+      store.put(project)
+      done(project)
+    }
+  })
+}
+
+export function acceptRemote(snapshot, remote, pushed) {
+  return transaction('projects', 'readwrite', (store) => {
+    const request = store.get(remote.id)
+    request.onsuccess = () => {
+      const current = request.result
+      if (current?.revision !== snapshot?.revision) {
+        if (pushed && current && current.remoteVersion === snapshot.remoteVersion) {
+          store.put({ ...current, remoteVersion: remote.updated_at })
+        }
+        return
+      }
+      if (pushed) {
+        store.put({ ...current, remoteVersion: remote.updated_at, dirty: false })
+        return
+      }
+      store.put({
+        id: remote.id, kind: remote.kind, title: remote.title, document: remote.document,
+        edited: Date.parse(remote.updated_at), created_at: remote.created_at,
+        remoteVersion: remote.updated_at, revision: crypto.randomUUID(), dirty: false,
+        savedFrom: current?.savedFrom,
+      })
+    }
+  })
+}
