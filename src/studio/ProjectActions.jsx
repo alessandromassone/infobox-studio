@@ -13,7 +13,7 @@ const draftStatus = {
 
 export default function ProjectActions({ kind, document, draft }) {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const [dialog, setDialog] = useState(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -44,7 +44,7 @@ export default function ProjectActions({ kind, document, draft }) {
       }
       if (!existing) {
         await draft.prepareProject(saved)
-        if (window.location.pathname === pathname) navigate(projectPath(saved))
+        if (window.location.pathname === pathname && window.location.search === search) navigate(projectPath(saved))
       } else {
         draft.markProjectSaved(saved)
       }

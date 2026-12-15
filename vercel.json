@@ -9,6 +9,8 @@
     }
   },
   "rewrites": [
+    { "source": "/mcp", "destination": "/api/mcp" },
+    { "source": "/import", "destination": "/index.html" },
     { "source": "/biography", "destination": "/index.html" },
     { "source": "/biography/:projectId", "destination": "/index.html" },
     { "source": "/election", "destination": "/index.html" },
@@ -16,5 +18,14 @@
     { "source": "/battle", "destination": "/index.html" },
     { "source": "/battle/:projectId", "destination": "/index.html" },
     { "source": "/projects", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/import",
+      "headers": [
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    }
   ]
 }

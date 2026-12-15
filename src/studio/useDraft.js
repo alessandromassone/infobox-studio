@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { isConnectorDraftId } from './projectRoutes.js'
 import { loadDraft, makeDraft, persistDraft } from './projectStore.js'
 
 export default function useDraft(type, initialValue, { projectId, kind }) {
-  const key = projectId ? `project:${projectId}` : type
-  const initializer = useRef(initialValue)
+  const [params] = useSearchParams()
+  const importId = !projectId && params.get('draft')
+  const imported = typeof importId === 'string'
+  const key = projectId ? `project:${projectId}` : imported ? `connector:${importId}` : type
+  const initializer = useRef(imported ? undefined : initialValue)
   const latest = useRef(null)
   const [record, setRecord] = useState(null)
   const [project, setProject] = useState(null)
@@ -11,6 +16,7 @@ export default function useDraft(type, initialValue, { projectId, kind }) {
   const [error, setError] = useState(null)
 
   useEffect(() => {
+    if (imported && !isConnectorDraftId(importId)) return
     let active = true
     loadDraft(key, projectId, kind, initializer.current).then((loaded) => {
       if (!active) return
@@ -22,7 +28,7 @@ export default function useDraft(type, initialValue, { projectId, kind }) {
       if (active) setError(error.message)
     })
     return () => { active = false }
-  }, [key, kind, projectId])
+  }, [imported, importId, key, kind, projectId])
 
   const persist = useCallback((next) => {
     const previous = latest.current
@@ -59,6 +65,7 @@ export default function useDraft(type, initialValue, { projectId, kind }) {
   }, [])
 
   return [record?.value, update, {
-    error, status, project, getSnapshot: () => latest.current, markProjectSaved, prepareProject,
+    error: imported && !isConnectorDraftId(importId) ? 'Invalid draft address.' : error,
+    status, project, getSnapshot: () => latest.current, markProjectSaved, prepareProject,
   }]
 }

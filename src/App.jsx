@@ -3,6 +3,7 @@ import BiographyBuilder from './infoboxes/biography/BiographyBuilder';
 import ElectionBuilder from './infoboxes/election/ElectionBuilder';
 import BattleBuilder from './infoboxes/battle/BattleBuilder.jsx';
 import Projects from './studio/Projects.jsx';
+import ImportDraft from './studio/ImportDraft.jsx';
 import './studio/studio.css';
 
 const NAV_ITEMS = [
@@ -13,7 +14,8 @@ const NAV_ITEMS = [
 ];
 
 function StudioShell() {
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
+  const editorKey = pathname + search;
 
   return (
     <div className="studio-app">
@@ -54,11 +56,12 @@ function StudioShell() {
 
       <main id="studio-main" className="studio-main">
         <Routes>
-          <Route path="/" element={<BiographyBuilder key={pathname} />} />
-          <Route path="/biography/:projectId?" element={<BiographyBuilder key={pathname} />} />
-          <Route path="/election/:projectId?" element={<ElectionBuilder key={pathname} />} />
-          <Route path="/battle/:projectId?" element={<BattleBuilder key={pathname} />} />
+          <Route path="/" element={<BiographyBuilder key={editorKey} />} />
+          <Route path="/biography/:projectId?" element={<BiographyBuilder key={editorKey} />} />
+          <Route path="/election/:projectId?" element={<ElectionBuilder key={editorKey} />} />
+          <Route path="/battle/:projectId?" element={<BattleBuilder key={editorKey} />} />
           <Route path="/projects" element={<Projects />} />
+          <Route path="/import" element={<ImportDraft key={hash} token={hash.slice(1)} />} />
           <Route path="*" element={<Navigate to="/biography" replace />} />
         </Routes>
       </main>

@@ -54,6 +54,16 @@ Per un altro ambiente, impostare `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABL
 
 Le immagini da URL devono permettere al browser di scaricarle. Se il sito remoto limita il download, caricare un file dal dispositivo oppure usare **Print from browser**.
 
+## Google Docs e Claude
+
+1. Collegare [Google Drive](https://support.claude.com/en/articles/10166901-use-google-workspace-connectors) a Claude. Nella pagina **Connectors**, aggiungere [il connettore personalizzato](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) **Infobox Studio**, con URL `https://infobox-studio.vercel.app/mcp` e metodo **No sign-in**. Nei piani Team o Enterprise, l’aggiunta avviene dalle impostazioni dell’organizzazione.
+2. Dare a Claude il link del Google Doc e chiedere di creare una scheda con Infobox Studio. Per esempio, «Leggi questo documento, crea un'infobox di battaglia con Infobox Studio, lascia vuoti i dati che mancano e dammi il link della bozza».
+3. Aprire il link. L’editor salva le modifiche della bozza nel browser. **Save project** la aggiunge alla libreria e **Download PDF** esporta la grafica con testo vettoriale.
+
+Il connettore MCP usa Streamable HTTP. `get_infobox_schema` descrive i campi per `biography`, `election` o `battle`. `create_infobox_draft` accetta `{ document: { kind, title, ... } }` e restituisce `url`, `expiresAt`, `kind` e `title`. Per le immagini si usano URL HTTPS diretti, come quelli forniti nel documento, o risorse locali `/presets/`.
+
+Chiunque abbia il link della bozza può importarla per 24 ore. Supabase conserva i campi estratti in una tabella dedicata alle bozze temporanee. Le bozze scadute diventano inaccessibili e vengono rimosse alla creazione di una nuova bozza. Per configurare un altro ambiente applicare la [migrazione del connettore](supabase/migrations/20261215130000_create_connector_drafts.sql) e impostare `SUPABASE_URL` e `SUPABASE_SECRET_KEY` sul server. Impostare anche `INFOBOX_ORIGIN` per un deployment su un dominio diverso. Vite espone lo stesso endpoint MCP in locale su `http://localhost:5173/mcp` quando usa la porta predefinita. I test del protocollo si eseguono con `npm test`.
+
 ## Fonti delle immagini predefinite
 
 I dati delle battaglie sono esempi sintetici da adattare alla scheda. Le mappe mantengono il credito anche nella didascalia esportata.

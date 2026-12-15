@@ -101,13 +101,13 @@ function writeDraft(record) {
 
 export async function loadDraft(key, projectId, kind, initialValue) {
   const journal = readJournal(key)
-  const legacy = projectId ? null : readLocal(legacyKey(key))
+  const legacy = projectId || !initialValue ? null : readLocal(legacyKey(key))
   let record
   let project
   try {
     [record, project] = await Promise.all([read('drafts', key), projectId && read('projects', projectId)])
   } catch (error) {
-    if (projectId) throw error
+    if (projectId || !initialValue) throw error
     return { record: recoverDraft(journal) || makeDraft(key, legacy ?? initialValue(), null, undefined, true, kind), storageError: true }
   }
   if (projectId && (!project || project.kind !== kind)) {
@@ -146,7 +146,20 @@ export async function loadDraft(key, projectId, kind, initialValue) {
       // The legacy draft can still be kept if storage access changes.
     }
   }
+  if (!initialValue && record?.kind !== kind) {
+    throw new Error('This draft is unavailable on this device. Reopen the original connector link to import it.')
+  }
   return { record: record || seed || makeDraft(key, initialValue(), null, undefined, false, kind), project }
+}
+
+export function stageConnectorDraft({ id, kind, document }) {
+  const key = `connector:${id}`
+  return transaction('drafts', 'readwrite', (store) => {
+    const request = store.getKey(key)
+    request.onsuccess = () => {
+      if (!request.result) store.add(makeDraft(key, document, null, undefined, false, kind))
+    }
+  })
 }
 
 export function persistDraft(record, previous) {
