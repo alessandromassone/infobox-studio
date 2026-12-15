@@ -2,38 +2,60 @@ import process from 'node:process'
 import { Buffer } from 'node:buffer'
 import { existsSync } from 'node:fs'
 import puppeteer from 'puppeteer-core'
-import sanitizeHtml from 'sanitize-html'
+import { parseFragment, serialize } from 'parse5'
 import chromium from '@sparticuz/chromium'
 import { printDocument, visualProperties } from '../src/studio/export.js'
 
 const maxRequestBytes = 4_000_000
 const validInlineStyle = /^(?!.*(?:url\s*\(|expression\s*\(|@|[\\<>]))[^;]*$/i
-const allowedStyles = Object.fromEntries(visualProperties.map((property) => [property, [validInlineStyle]]))
+const styleProperties = new Set(visualProperties)
+const printableTags = new Set([
+  'a', 'b', 'br', 'button', 'div', 'em', 'figcaption', 'figure', 'hr', 'i', 'img', 'li', 'ol',
+  'p', 'small', 'span', 'strong', 'sub', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th',
+  'thead', 'time', 'tr', 'ul',
+])
+const globalAttributes = new Set(['class', 'title', 'style'])
+const tagAttributes = {
+  a: new Set(['href']),
+  img: new Set(['src', 'alt']),
+  td: new Set(['colspan', 'rowspan']),
+  th: new Set(['colspan', 'rowspan', 'scope']),
+  time: new Set(['datetime']),
+}
+const imageData = /^data:image\/(?:png|jpeg|gif|webp|avif|bmp|tiff|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=]+$/i
+
+function filterStyles(styles) {
+  return styles.split(';').filter((declaration) => {
+    const colon = declaration.indexOf(':')
+    return colon > 0 && styleProperties.has(declaration.slice(0, colon).trim())
+      && validInlineStyle.test(declaration.slice(colon + 1).trim())
+  }).join(';')
+}
+
+function isSafeAttribute(tag, { name, value }) {
+  if (name === 'src') return tag === 'img' && imageData.test(value)
+  if (name === 'href') return tag === 'a' && /^(?:https?:\/\/|mailto:)/i.test(value)
+  return globalAttributes.has(name) || tagAttributes[tag]?.has(name)
+}
+
+function cleanChildren(node) {
+  node.childNodes = node.childNodes.filter((child) =>
+    child.nodeName === '#text' || (child.namespaceURI === 'http://www.w3.org/1999/xhtml' && printableTags.has(child.tagName))
+  )
+  for (const child of node.childNodes) {
+    if (child.nodeName === '#text') continue
+    child.attrs = child.attrs.filter((attr) => isSafeAttribute(child.tagName, attr))
+    for (const attr of child.attrs) {
+      if (attr.name === 'style') attr.value = filterStyles(attr.value)
+    }
+    cleanChildren(child)
+  }
+}
 
 function sanitizeArtwork(markup) {
-  return sanitizeHtml(markup, {
-    allowedTags: [
-      'a', 'b', 'br', 'button', 'div', 'em', 'figcaption', 'figure', 'hr', 'i', 'img', 'li', 'ol',
-      'p', 'small', 'span', 'strong', 'sub', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th',
-      'thead', 'time', 'tr', 'ul',
-    ],
-    allowedAttributes: {
-      '*': ['class', 'style', 'title'],
-      a: ['href'], img: ['src', 'alt'], td: ['colspan', 'rowspan'],
-      th: ['colspan', 'rowspan', 'scope'], time: ['datetime'],
-    },
-    allowedSchemes: ['http', 'https', 'mailto'],
-    allowedSchemesByTag: { img: ['data'] },
-    allowProtocolRelative: false,
-    allowedStyles: { '*': allowedStyles },
-    transformTags: {
-      img(tagName, attribs) {
-        const { src, ...rest } = attribs
-        return { tagName, attribs: /^data:image\/(?:png|jpeg|gif|webp|avif|bmp|tiff|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=]+$/i.test(src || '')
-          ? { ...rest, src } : rest }
-      },
-    },
-  })
+  const document = parseFragment(markup)
+  cleanChildren(document)
+  return serialize(document)
 }
 let active = 0
 let browserPromise
